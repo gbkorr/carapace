@@ -1,0 +1,17 @@
+Subject: [PATCH] ashmem_memfd: include <string.h>
+
+clang 21 (NDK r29) rejects the implicit declarations of strcmp(3) and
+memset(3) as errors. (Termux's package build is unaffected; not
+investigated why.)
+Upstreamable.
+---
+--- a/src/extension/ashmem_memfd/ashmem_memfd.c
++++ b/src/extension/ashmem_memfd/ashmem_memfd.c
+@@ -1,6 +1,7 @@
+ #if defined(__ANDROID__) || defined(__BIONIC__)
+ 
+ #include <stdlib.h>
++#include <string.h> /* strcmp(3), memset(3), */
+ #include <signal.h>
+ #include <unistd.h>
+ #include <sys/syscall.h>  /* __NR_memfd_create,  */

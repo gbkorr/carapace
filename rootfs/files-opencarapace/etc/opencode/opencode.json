@@ -1,0 +1,30 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "opencode/big-pickle",
+  "update": "disable",
+  "share": "disabled",
+  "snapshots": false,
+  "automations": false,
+  "warming": false,
+  "lsp": false,
+  "formatter": false,
+  "compaction": { "auto": true },
+  "permissions": [
+    { "action": "*", "resource": "*", "effect": "allow" },
+    { "action": "question", "resource": "*", "effect": "deny" }
+  ],
+  "instructions": ["/etc/opencode/AGENTS.md"],
+  "plugins": ["file:///usr/local/lib/carapace/opencode-gate"],
+  "policies": [
+    { "action": "provider.use", "resource": "*", "effect": "deny" },
+    { "action": "provider.use", "resource": "opencode", "effect": "allow" },
+    { "action": "provider.use", "resource": "openrouter", "effect": "allow" },
+    { "action": "plugin.use", "resource": "*", "effect": "deny" },
+    { "action": "plugin.use", "resource": "/usr/local/lib/carapace/opencode-gate", "effect": "allow" },
+    { "action": "plugin.use", "resource": "file:///usr/local/lib/carapace/opencode-gate", "effect": "allow" }
+  ],
+  "providers": {
+    "opencode": { "settings": { "baseURL": "https://opencode.ai/inference/openai/v1" } },
+    "openrouter": { "settings": { "baseURL": "https://openrouter.ai/api/v1" } }
+  }
+}

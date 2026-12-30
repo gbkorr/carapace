@@ -1,0 +1,17 @@
+# Carapace: sourced (POSIX sh) by /usr/local/bin/chromium and /etc/chromium.d/zz-carapace just before
+# Chromium starts. A session has no D-Bus, udev, GPU or sandbox, and Chromium logs an error for
+# each (~10 lines a run, ~30 for the full browser) that Claude would read as a problem. This drops
+# those lines from Chromium's stderr and keeps the rest: the page's console messages
+# (INFO:CONSOLE), real errors, Puppeteer's "DevTools listening on". CARAPACE_CHROMIUM_LOG=all shows
+# everything. Through a FIFO: Chromium is still exec'd (same pid, exit code and signals); the
+# filter ends when Chromium and its children close stderr.
+if [ "${CARAPACE_CHROMIUM_LOG:-}" != all ] && command -v mkfifo >/dev/null; then
+	_bq=$(mktemp -u "${TMPDIR:-/tmp}/.chromium-log.XXXXXX") && mkfifo -m 600 "$_bq" && {
+		# fds 3 and 4 closed: Playwright's and Puppeteer's CDP pipes are Chromium's alone.
+		grep --line-buffered -v -E 'ERROR:dbus/|bluez_dbus_manager|udev_linux/udev_watcher|vaapi_wrapper|InitializeSandbox\(\) called with multiple threads' \
+			< "$_bq" >&2 3>&- 4>&- &
+		exec 2> "$_bq"
+		rm -f "$_bq"
+	}
+	unset _bq
+fi

@@ -1,0 +1,36 @@
+Subject: [PATCH] pidfd_send_signal in the syscall tables
+
+The Ratbox signal filter (native/ext/signals.c, part of --ratbox-ids) checks
+the target of pidfd_send_signal(), which needs a Sysnum entry. arm64 (the
+target) and x86_64 (host tests). Upstreamable.
+---
+--- a/src/syscall/sysnums-arm64.h	2026-11-28 09:59:58.063244288 -0800
++++ b/src/syscall/sysnums-arm64.h	2026-11-28 10:28:31.468690752 -0800
+@@ -278,6 +278,7 @@
+ 	[ 289 ] = PR_pkey_alloc,
+ 	[ 290 ] = PR_pkey_free,
+ 	[ 291 ] = PR_statx,
++	[ 424 ] = PR_pidfd_send_signal,
+ 	[ 428 ] = PR_open_tree,
+ 	[ 429 ] = PR_move_mount,
+ 	[ 430 ] = PR_fsopen,
+--- a/src/syscall/sysnums.list	2026-11-28 09:59:58.063244288 -0800
++++ b/src/syscall/sysnums.list	2026-11-28 10:28:31.468690752 -0800
+@@ -239,6 +239,7 @@
+ SYSNUM(personality)
+ SYSNUM(pidfd_getfd)
+ SYSNUM(pidfd_open)
++SYSNUM(pidfd_send_signal)
+ SYSNUM(pipe)
+ SYSNUM(pipe2)
+ SYSNUM(pivot_root)
+--- a/src/syscall/sysnums-x86_64.h	2026-11-28 09:59:58.063244288 -0800
++++ b/src/syscall/sysnums-x86_64.h	2026-11-28 10:28:31.468690752 -0800
+@@ -334,6 +334,7 @@
+ 	[ 330 ] = PR_pkey_alloc,
+ 	[ 331 ] = PR_pkey_free,
+ 	[ 332 ] = PR_statx,
++	[ 424 ] = PR_pidfd_send_signal,
+ 	[ 428 ] = PR_open_tree,
+ 	[ 429 ] = PR_move_mount,
+ 	[ 430 ] = PR_fsopen,

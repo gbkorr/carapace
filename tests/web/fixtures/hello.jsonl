@@ -1,0 +1,1 @@
+{"ms": 0, "msg": {"type": "hello", "session": {"id": "Lpq5Ep5FNZHj2Zkz", "created": 1798078768478, "lastActivity": 1798078768478, "status": "idle", "turns": 0, "costUsd": 0, "tokens": {"input": 0, "output": 0, "cacheRead": 0, "cacheCreation": 0}, "processAlive": false}, "replay": 0, "truncated": false, "seq": 0}}

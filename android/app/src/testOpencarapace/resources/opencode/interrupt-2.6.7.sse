@@ -1,0 +1,138 @@
+data: {"id":"evt_2b6e07a6f001htLeNkIQsgwb6l","type":"server.connected","data":{"stream":"803b2273-ef72-4f59-8a34-1bf6c0105728"}}
+
+: heartbeat
+
+data: {"id":"evt_2b6e07cf8001s31yb4hBwjqine","created":1798364495097,"type":"session.created","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","slug":"swift-engine","version":"2.6.7","projectID":"bdeb8d865d6b205517efcfa4767d67268ba40f09","location":{"directory":"/work/t2"},"subpath":"","model":{"id":"deepseek-v4.1-flash-free","providerID":"opencode"}},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":0,"version":1}}
+
+data: {"id":"evt_2b6e07f5e001llHkJJwposFvI3","created":1798364495710,"type":"project.updated","location":{"directory":"/work/t2"},"data":{"id":"bdeb8d865d6b205517efcfa4767d67268ba40f09","canonical":"/work/t2","time":{"created":1798364495090,"updated":1798364495090,"active":1798364495708},"sandboxes":[]}}
+
+data: {"id":"evt_2b6e08464001KWUqRXoJ2UihkS","created":1798364496996,"type":"integration.updated","location":{"directory":"/work/t2"},"data":{}}
+
+data: {"id":"evt_2b6e08473001ss8Cyf1H4CUKCC","created":1798364497011,"type":"provider.updated","location":{"directory":"/work/t2"},"data":{}}
+
+data: {"id":"evt_2b6e0849a001U83yiCZaEDcbBM","created":1798364497050,"type":"model.updated","location":{"directory":"/work/t2"},"data":{}}
+
+data: {"id":"evt_2b6e084a9001IkvdEGbUoQ5bLA","created":1798364497065,"type":"agent.updated","location":{"directory":"/work/t2"},"data":{}}
+
+data: {"id":"evt_2b6e084aa001mXS0lrjTRlxmwc","created":1798364497066,"type":"command.updated","location":{"directory":"/work/t2"},"data":{}}
+
+data: {"id":"evt_2b6e084ab001acOFj1UmuFomm6","created":1798364497067,"type":"skill.updated","location":{"directory":"/work/t2"},"data":{}}
+
+data: {"id":"evt_2b6e08538001g5Wkq6UH0ddyTB","created":1798364497208,"type":"artifact.updated","location":{"directory":"/work/t2"},"data":{}}
+
+data: {"id":"evt_2b6e08541001N8kl801Uf1EEWo","created":1798364497218,"type":"websearch.updated","location":{"directory":"/work/t2"},"data":{}}
+
+data: {"id":"evt_2b6e08544001w0TK8qwbRDKq7u","created":1798364497220,"type":"reference.updated","location":{"directory":"/work/t2"},"data":{}}
+
+data: {"id":"evt_2b6e0854c001vgW4lDjSfaBwKm","created":1798364497228,"type":"plugin.updated","location":{"directory":"/work/t2"},"data":{}}
+
+data: {"id":"evt_2b6e08554001bwGCIGhyAFzh61","created":1798364497236,"type":"session.inbox.enqueued","location":{"directory":"/work/t2"},"data":{"inboxID":"msg_2b6e07fa3001TGZib5gkcpf0c6","sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","item":{"type":"user","payload":{"text":"Create hello.txt containing hi, then list the directory with ls -la. Reply in one short sentence."},"delivery":"steer"}},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":1,"version":1}}
+
+data: {"id":"evt_2b6e08561001f4yAICVpkrqIJT","created":1798364497250,"type":"session.execution.started","data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec"},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":2,"version":1}}
+
+data: {"id":"evt_2b6e085820019bE548zn3G6ShA","created":1798364497282,"metadata":{"instructions":{"initial":true}},"type":"session.instructions.updated","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","delta":{"core/codemode":"ec0ed8957d849224e1b99dcc49a594274cb6caa2343bbcfa384aa226611d7d56","core/skill-guidance":"8394362d28c82fa4d13c7a9f5568c05680f6687e07db8f426a0e3c92f3027dc9","core/instructions":"41381dad3da8d0d0a643d7e37b2e1e9ac2c80dbdc9ccaa56e069fef89ec0b1b4","core/date":"b52f298e7635ca464697db6183ef088213b10766bd30ef960c3b6d19cd128e82","core/environment":"ca27fb4ee46a30c43fa39940802e5177c1a0d3fc6ef01dd08b935e8ec536a83e","core/temp-dir":"3a0a0efde7ab27ba55d014a07be8b7f675f0dcdb1f496b23c70317e68bc8e83d"}},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":3,"version":2}}
+
+data: {"id":"evt_2b6e0858c00181WdyMZmBv7uIX","created":1798364497292,"type":"session.inbox.delivered","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","inboxID":"msg_2b6e07fa3001TGZib5gkcpf0c6"},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":4,"version":1}}
+
+data: {"id":"evt_2b6e08ac6001Ks43behuz9O1XQ","created":1798364498630,"type":"session.step.started","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","agent":"build","model":{"id":"deepseek-v4.1-flash-free","providerID":"opencode","variant":"default"},"assistantMessageID":"msg_2b6e085b70014q99wGTxQWqHbF","started":1798364497345},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":5,"version":1}}
+
+data: {"id":"evt_2b6e08ad0001caehCYcJJzawHn","created":1798364498640,"type":"session.step.first-token","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e085b70014q99wGTxQWqHbF"},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":6,"version":1}}
+
+data: {"id":"evt_2b6e08ad6001OETK4XRAat65Dr","created":1798364498646,"type":"session.tool.input.started","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e085b70014q99wGTxQWqHbF","id":"call_6647601f22d7452e870f0540","name":"write"},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":7,"version":1}}
+
+data: {"id":"evt_2b6e08b75001EKY95WMVLi73Ob","created":1798364498805,"type":"session.tool.input.started","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e085b70014q99wGTxQWqHbF","id":"call_a5392cbb85fa41c88fd40698","name":"shell"},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":8,"version":1}}
+
+data: {"id":"evt_2b6e08bfc001dWzTaTAfQEpmRl","created":1798364498940,"type":"session.tool.input.ended","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e085b70014q99wGTxQWqHbF","id":"call_6647601f22d7452e870f0540","text":"{\"path\": \"/work/t2/hello.txt\", \"content\": \"hi\\n\"}"},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":9,"version":1}}
+
+data: {"id":"evt_2b6e08c07001p3uJkA7DCxNeUl","created":1798364498951,"type":"session.tool.called","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e085b70014q99wGTxQWqHbF","id":"call_6647601f22d7452e870f0540","input":{"path":"/work/t2/hello.txt","content":"hi\n"},"executed":false},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":10,"version":1}}
+
+data: {"id":"evt_2b6e08c110014YgUGDFAmgrN9A","created":1798364498961,"type":"session.tool.input.ended","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e085b70014q99wGTxQWqHbF","id":"call_a5392cbb85fa41c88fd40698","text":"{\"command\": \"ls -la\", \"workdir\": \"/work/t2\"}"},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":11,"version":1}}
+
+data: {"id":"evt_2b6e08c17001wsxQp7fI81ZmVj","created":1798364498967,"type":"session.tool.called","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e085b70014q99wGTxQWqHbF","id":"call_a5392cbb85fa41c88fd40698","input":{"command":"ls -la","workdir":"/work/t2"},"executed":false},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":12,"version":1}}
+
+data: {"id":"evt_2b6e08c1e001bH9dbzKluKF077","created":1798364498974,"type":"session.step.streamed","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e085b70014q99wGTxQWqHbF"},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":13,"version":1}}
+
+data: {"id":"evt_2b6e08c380018FNkuLzaSVyMfN","created":1798364499000,"type":"session.tool.success","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e085b70014q99wGTxQWqHbF","id":"call_6647601f22d7452e870f0540","content":[{"type":"text","text":"Created file successfully: hello.txt"}],"metadata":{"truncated":false},"executed":false},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":14,"version":2}}
+
+data: {"id":"evt_2b6e08cb00013ovM08WwEuX7aL","created":1798364499120,"type":"shell.created","location":{"directory":"/work/t2"},"data":{"info":{"id":"sh_2b6e08c35001cy9Ft5RoMKY9t4","status":"running","command":"ls -la","cwd":"/work/t2","shell":"/usr/bin/bash","file":"/home/claude/.local/share/opencode/shell/bdeb8d865d6b205517efcfa4767d67268ba40f09/sh_2b6e08c35001cy9Ft5RoMKY9t4.out","metadata":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","callID":"call_a5392cbb85fa41c88fd40698"},"time":{"started":1798364499108},"pid":25600}}}
+
+data: {"id":"evt_2b6e08cb1001P2qRTCvczx9ZBW","created":1798364499121,"type":"session.tool.progress","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e085b70014q99wGTxQWqHbF","id":"call_a5392cbb85fa41c88fd40698","metadata":{"shellID":"sh_2b6e08c35001cy9Ft5RoMKY9t4"}}}
+
+data: {"id":"evt_2b6e08cea001TbxHW2b92j4leM","created":1798364499178,"type":"shell.exited","location":{"directory":"/work/t2"},"data":{"id":"sh_2b6e08c35001cy9Ft5RoMKY9t4","exit":0,"status":"exited"}}
+
+data: {"id":"evt_2b6e08cf6001qo448AJ95eTwrj","created":1798364499190,"type":"session.tool.success","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e085b70014q99wGTxQWqHbF","id":"call_a5392cbb85fa41c88fd40698","content":[{"type":"text","text":"total 11\ndrwx------. 2 claude claude 3452 Dec 27 09:41 .\ndrwx------. 4 claude claude 3452 Dec 27 09:41 ..\n-rw-------. 1 claude claude    3 Dec 27 09:41 hello.txt\n"}],"metadata":{"status":"completed","truncated":false,"exit":0},"executed":false},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":15,"version":2}}
+
+data: {"id":"evt_2b6e08d010010JNhyIFBlj2i6x","created":1798364499201,"type":"session.step.ended","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e085b70014q99wGTxQWqHbF","finish":"tool-calls","rawFinish":"tool_calls","tokens":{"input":3695,"output":109,"reasoning":1,"cache":{"read":2560,"write":0}},"cost":0},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":16,"version":1}}
+
+data: {"id":"evt_2b6e08d08001fGv6PQi0pJVLZ7","created":1798364499208,"type":"session.usage.updated","data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","cost":0,"tokens":{"input":3695,"output":109,"reasoning":1,"cache":{"read":2560,"write":0}}}}
+
+data: {"id":"evt_2b6e08d1d001OxeqO8t9IWR40n","created":1798364499229,"type":"experimental.job.updated","location":{"directory":"/work/t2"},"data":{"info":{"kind":"shell","id":"sh_2b6e08c35001cy9Ft5RoMKY9t4","sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","status":"completed","title":"ls -la","time":{"started":1798364499123,"completed":1798364499187},"shellID":"sh_2b6e08c35001cy9Ft5RoMKY9t4","command":"ls -la"}}}
+
+data: {"id":"evt_2b6e08d84001vyfLbzIJ1AXqDq","created":1798364499332,"type":"session.usage.updated","data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","cost":0,"tokens":{"input":3925,"output":116,"reasoning":71,"cache":{"read":2816,"write":0}}}}
+
+data: {"id":"evt_2b6e08d88001ZPt7vt4bb20XT2","created":1798364499336,"type":"session.renamed","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","title":"hello.txt creation and ls listing"},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":18,"version":1}}
+
+data: {"id":"evt_2b6e09168001ayrwUaiGlh5adQ","created":1798364500328,"type":"session.step.started","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","agent":"build","model":{"id":"deepseek-v4.1-flash-free","providerID":"opencode","variant":"default"},"assistantMessageID":"msg_2b6e08d24001mJUjqFK8UEehvt","started":1798364499246},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":19,"version":1}}
+
+data: {"id":"evt_2b6e09177001wI9AoucgFV0CI3","created":1798364500343,"type":"session.step.first-token","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e08d24001mJUjqFK8UEehvt"},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":20,"version":1}}
+
+data: {"id":"evt_2b6e0917b001OTgyjC2VlktBkm","created":1798364500347,"type":"session.text.started","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e08d24001mJUjqFK8UEehvt","ordinal":0},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":21,"version":1}}
+
+data: {"id":"evt_2b6e09180001UH2uBC6PJQqDUN","created":1798364500352,"type":"session.text.delta","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e08d24001mJUjqFK8UEehvt","ordinal":0,"delta":"Created `hello.txt` containing \"hi\","}}
+
+data: {"id":"evt_2b6e091e8001D3HtMm8PQWXfa7","created":1798364500456,"type":"session.text.delta","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e08d24001mJUjqFK8UEehvt","ordinal":0,"delta":" and the directory listing shows only `hello.txt` alongside `.` and `..`."}}
+
+data: {"id":"evt_2b6e091e9001Qcl20XbNn7qsNi","created":1798364500457,"type":"session.text.ended","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e08d24001mJUjqFK8UEehvt","ordinal":0,"text":"Created `hello.txt` containing \"hi\", and the directory listing shows only `hello.txt` alongside `.` and `..`."},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":22,"version":1}}
+
+data: {"id":"evt_2b6e091f5001DrEGJ9zyeQDUpI","created":1798364500469,"type":"session.step.streamed","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e08d24001mJUjqFK8UEehvt"},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":23,"version":1}}
+
+data: {"id":"evt_2b6e091fb001ImV3H93tLiawWr","created":1798364500476,"type":"session.step.ended","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e08d24001mJUjqFK8UEehvt","finish":"stop","rawFinish":"stop","tokens":{"input":3885,"output":27,"reasoning":1,"cache":{"read":2560,"write":0}},"cost":0},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":24,"version":1}}
+
+data: {"id":"evt_2b6e09201001o53m7KyFAyEqH3","created":1798364500481,"type":"session.usage.updated","data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","cost":0,"tokens":{"input":7810,"output":143,"reasoning":72,"cache":{"read":5376,"write":0}}}}
+
+data: {"id":"evt_2b6e0920c001pkH6YyGLtJZDn4","created":1798364500492,"type":"session.execution.succeeded","data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec"},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":25,"version":1}}
+
+data: {"id":"evt_2b6e093530017FtoxyBm0U7u1S","created":1798364500819,"type":"session.inbox.enqueued","location":{"directory":"/work/t2"},"data":{"inboxID":"msg_2b6e0934a001CdXy56nXu0Otyd","sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","item":{"type":"user","payload":{"text":"Run the shell command: sleep 60; echo done. Then say finished."},"delivery":"steer"}},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":26,"version":1}}
+
+data: {"id":"evt_2b6e0935b001fre1wDYd89jckn","created":1798364500827,"type":"session.execution.started","data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec"},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":27,"version":1}}
+
+data: {"id":"evt_2b6e09372001VsFaxNBe6EOXKO","created":1798364500850,"type":"session.inbox.delivered","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","inboxID":"msg_2b6e0934a001CdXy56nXu0Otyd"},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":28,"version":1}}
+
+data: {"id":"evt_2b6e0973e001LOvOZcNZ7PQmev","created":1798364501822,"type":"session.step.started","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","agent":"build","model":{"id":"deepseek-v4.1-flash-free","providerID":"opencode","variant":"default"},"assistantMessageID":"msg_2b6e0937f001e93QJ6u7qtiICL","started":1798364500872},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":29,"version":1}}
+
+data: {"id":"evt_2b6e09748001gi6JJeLP2v4xB5","created":1798364501832,"type":"session.step.first-token","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e0937f001e93QJ6u7qtiICL"},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":30,"version":1}}
+
+data: {"id":"evt_2b6e0974c0014UySNcLM14VIrg","created":1798364501836,"type":"session.reasoning.started","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e0937f001e93QJ6u7qtiICL","ordinal":0,"native":{"reasoningField":"reasoning_content"}},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":31,"version":1}}
+
+data: {"id":"evt_2b6e09751001FQGC02FaTQr6NM","created":1798364501841,"type":"session.reasoning.delta","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e0937f001e93QJ6u7qtiICL","ordinal":0,"delta":"The"}}
+
+data: {"id":"evt_2b6e097b7001x0rTe7Dd4MmVpr","created":1798364501943,"type":"session.reasoning.delta","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e0937f001e93QJ6u7qtiICL","ordinal":0,"delta":" user wants me to run `sleep 60; echo done"}}
+
+data: {"id":"evt_2b6e0981c0010Z654klAPd04wW","created":1798364502045,"type":"session.reasoning.delta","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e0937f001e93QJ6u7qtiICL","ordinal":0,"delta":"`. The shell tool has default timeout 120000ms so 60s is fine. Then say finished."}}
+
+data: {"id":"evt_2b6e09845001tZiv0SydHj16C8","created":1798364502085,"type":"session.tool.input.started","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e0937f001e93QJ6u7qtiICL","id":"call_3a829bc6a3404b6992d1282a","name":"shell"},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":32,"version":1}}
+
+data: {"id":"evt_2b6e0995c00152qmefafQLxRcK","created":1798364502364,"type":"session.reasoning.ended","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e0937f001e93QJ6u7qtiICL","ordinal":0,"text":"The user wants me to run `sleep 60; echo done`. The shell tool has default timeout 120000ms so 60s is fine. Then say finished.","native":{"reasoningField":"reasoning_content"}},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":33,"version":1}}
+
+data: {"id":"evt_2b6e09967001UDHg2JzGgdxv9c","created":1798364502375,"type":"session.tool.input.ended","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e0937f001e93QJ6u7qtiICL","id":"call_3a829bc6a3404b6992d1282a","text":"{\"command\": \"sleep 60; echo done\", \"timeout\": 120000, \"workdir\": \"/work/t2\"}"},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":34,"version":1}}
+
+data: {"id":"evt_2b6e0996c001fz4q90k7SJCudN","created":1798364502380,"type":"session.tool.called","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e0937f001e93QJ6u7qtiICL","id":"call_3a829bc6a3404b6992d1282a","input":{"command":"sleep 60; echo done","timeout":120000,"workdir":"/work/t2"},"executed":false},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":35,"version":1}}
+
+data: {"id":"evt_2b6e09972001ploVUaEVN7CHio","created":1798364502386,"type":"session.step.streamed","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e0937f001e93QJ6u7qtiICL"},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":36,"version":1}}
+
+data: {"id":"evt_2b6e09996001ync44r5tCzGV1H","created":1798364502422,"type":"shell.created","location":{"directory":"/work/t2"},"data":{"info":{"id":"sh_2b6e0997d0014nhirArLsUaLrf","status":"running","command":"sleep 60; echo done","cwd":"/work/t2","shell":"/usr/bin/bash","file":"/home/claude/.local/share/opencode/shell/bdeb8d865d6b205517efcfa4767d67268ba40f09/sh_2b6e0997d0014nhirArLsUaLrf.out","metadata":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","callID":"call_3a829bc6a3404b6992d1282a"},"time":{"started":1798364502410},"pid":25638}}}
+
+data: {"id":"evt_2b6e09997001HanStyk1xyryZD","created":1798364502423,"type":"session.tool.progress","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e0937f001e93QJ6u7qtiICL","id":"call_3a829bc6a3404b6992d1282a","metadata":{"shellID":"sh_2b6e0997d0014nhirArLsUaLrf"}}}
+
+data: {"id":"evt_2b6e09e5c001PnvyX91KF2PiTJ","created":1798364503645,"type":"experimental.job.updated","location":{"directory":"/work/t2"},"data":{"info":{"kind":"shell","id":"sh_2b6e0997d0014nhirArLsUaLrf","sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","status":"cancelled","title":"sleep 60; echo done","time":{"started":1798364502423,"completed":1798364503644},"shellID":"sh_2b6e0997d0014nhirArLsUaLrf","command":"sleep 60; echo done"}}}
+
+data: {"id":"evt_2b6e09e620019bn0OZEicl2feM","created":1798364503650,"type":"session.tool.failed","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e0937f001e93QJ6u7qtiICL","id":"call_3a829bc6a3404b6992d1282a","error":{"type":"tool.execution","message":"[no output; output file: /home/claude/.local/share/opencode/shell/bdeb8d865d6b205517efcfa4767d67268ba40f09/sh_2b6e0997d0014nhirArLsUaLrf.out]\n\nCommand interrupted by the user (shell ID: sh_2b6e0997d0014nhirArLsUaLrf); it is still being stopped."},"metadata":{"shellID":"sh_2b6e0997d0014nhirArLsUaLrf","interrupted":true,"truncated":false,"notice":"[no output; output file: /home/claude/.local/share/opencode/shell/bdeb8d865d6b205517efcfa4767d67268ba40f09/sh_2b6e0997d0014nhirArLsUaLrf.out]\n\nCommand interrupted by the user (shell ID: sh_2b6e0997d0014nhirArLsUaLrf); it is still being stopped."},"executed":false},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":37,"version":2}}
+
+data: {"id":"evt_2b6e09e6b001ycXJq6gWxWVv1Y","created":1798364503659,"type":"session.step.failed","location":{"directory":"/work/t2"},"data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","assistantMessageID":"msg_2b6e0937f001e93QJ6u7qtiICL","error":{"type":"aborted","message":"Step interrupted"},"rawFinish":"tool_calls","tokens":{"input":348,"output":80,"reasoning":36,"cache":{"read":6144,"write":0}},"cost":0},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":38,"version":1}}
+
+data: {"id":"evt_2b6e09e71001bc23rdIkI93Lzv","created":1798364503665,"type":"session.usage.updated","data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","cost":0,"tokens":{"input":8158,"output":223,"reasoning":108,"cache":{"read":11520,"write":0}}}}
+
+data: {"id":"evt_2b6e09e73001IoWikxi3A3rBBT","created":1798364503667,"type":"session.execution.interrupted","data":{"sessionID":"ses_d491f8329ffe3g1YbRedexY6Ec","reason":"user"},"durable":{"aggregateID":"ses_d491f8329ffe3g1YbRedexY6Ec","seq":39,"version":1}}
+
+data: {"id":"evt_2b6e0a050001IGUIj5atpf28lW","created":1798364504144,"type":"shell.exited","location":{"directory":"/work/t2"},"data":{"id":"sh_2b6e0997d0014nhirArLsUaLrf","status":"killed"}}
+

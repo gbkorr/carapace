@@ -1,0 +1,52 @@
+Subject: [PATCH] Ratbox event loop hook
+
+Call ratbox_event_loop_hook() (native/ext/freeze.c, weak) once per
+event loop iteration, before waitpid(2): the --ratbox-freeze extension
+acts there on the freeze/thaw signals the app sends to proot, also when
+no tracee has an event to report, and --ratbox-boost releases the
+startup boosts whose time is up.  While the hook returns true the loop
+wakes up periodically, with the shadow pipes' timer, so the release
+also happens when no tracee has an event.  Ratbox-only, not for
+upstream.
+---
+--- a/src/tracee/event.c
++++ b/src/tracee/event.c
+@@ -266,6 +266,13 @@
+ 
+ static int last_exit_status = -1;
+ 
++/* Ratbox (native/ext/freeze.c): work that signals asked for or that
++ * is due, done between two events; true asks for a wake-up within the
++ * shadow pipes' period although no tracee may have an event (the
++ * startup boost's release).  Weak: NULL when that extension isn't
++ * linked.  */
++extern bool ratbox_event_loop_hook(void) __attribute__((weak));
++
+ /**
+  * Check if this instance of PRoot can *technically* handle @tracee.
+  */
+@@ -387,6 +394,7 @@
+ 		note(NULL, WARNING, SYSTEM, "sigaction(SIGALRM)");
+ 
+ 	while (1) {
++		bool ratbox_wake;
+ 		int tracee_status;
+ 		Tracee *tracee;
+ 		int saved_errno;
+@@ -400,13 +408,15 @@
+ 		 * anymore.  */
+ 		shadow_pipes_reap();
+ 
++		ratbox_wake = ratbox_event_loop_hook != NULL && ratbox_event_loop_hook();
++
+ 		/* As long as shadows are held, wake up periodically to
+ 		 * re-check them; the tracees concerned may all be
+ 		 * blocked, in which case no event is ever coming.  The
+ 		 * timer is disarmed as soon as waitpid(2) returns, so
+ 		 * SIGALRM cannot interfere with the ptrace helpers that
+ 		 * do their own waitpid(2).  */
+-		shadow_pipes_set_timer(shadow_pipes_held());
++		shadow_pipes_set_timer(shadow_pipes_held() || ratbox_wake);
+ 
+ 		/* Wait for the next tracee's stop. */
+ 		pid = waitpid(-1, &tracee_status, __WALL);

@@ -1,0 +1,103 @@
+// Third-party notices (docs/licensing.md → Notices): what the APK contains, under which license,
+// with the license texts, for the admin page's "Open-source licenses" (assets/web/admin/notices.html).
+// Packaged as assets/web/admin/licenses/: index.json and one text per distinct body. Add an entry
+// whenever a dependency, vendored library or native component is added (and update
+// docs/licensing.md in the same commit). Texts come from the sources where they ship one;
+// app/licenses/ holds the rest: Apache-2.0 (commons-compress's jar), the Apache Commons jars'
+// NOTICE files (which the APK packaging drops), 0BSD (XZ for Java), SLF4J's MIT (its jar), and
+// zstd-jni's and zstd's BSD texts (their v1.5.7-4 and v1.5.7 tags).
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+def apache = 'android/app/licenses/Apache-2.0.txt'
+def vendor = 'android/app/src/main/assets/web/vendor'
+// The web pages' "Carapace" becomes each flavor's name when served (core/StaticAssets.kt → WebBrand).
+def displayName = providers.gradleProperty('carapaceName').get()
+
+// [name, license (SPDX), url, texts (repo-relative; "seed:packages" is the seed's package list), note]
+def noticeEntries = [
+    [displayName, 'GPL-3.0-or-later', 'https://github.com/gbkorr/carapace', ['LICENSE'],
+        'This app: the server, the web pages, the Linux system\'s recipe, the logo and icons. Its complete sources are published with each release, including proot\'s (a submodule) and the seed\'s Debian sources.'],
+    ['PRoot (Termux\'s fork)', 'GPL-2.0-or-later', 'https://github.com/termux/proot', ['native/proot/COPYING'],
+        'Runs the Linux system (libproot.so), with Ratbox\'s and this app\'s patches and extensions (native/ in the sources).'],
+    ['talloc', 'LGPL-3.0-or-later', 'https://talloc.samba.org/', ['native/out/licenses/talloc-LICENSE'],
+        'Linked into proot. The LGPL-3.0 adds to the GPL-3.0 text above.'],
+    ['libandroid-shmem (Termux)', 'BSD-3-Clause', 'https://github.com/termux/libandroid-shmem', ['native/out/licenses/libandroid-shmem-LICENSE'],
+        'Linked into proot (SysV shared memory), with Ratbox\'s patches.'],
+    ['Debian packages in the seed', 'Various (DFSG-free: GPL, LGPL, BSD, MIT, …)', 'https://www.debian.org/', ['seed:packages'],
+        'The small Debian 13 tree the app unpacks to build its Linux system. Each package\'s copyright file is in the Linux system at /usr/share/doc/<package>/copyright; their sources are attached to each release (seed-sources-<snapshot>.tar). The rest of the Linux system comes straight from Debian\'s mirrors.'],
+    ['Ktor', 'Apache-2.0', 'https://ktor.io/', [apache], 'The HTTP and WebSocket server.'],
+    ['Kotlin standard library, kotlin-reflect, kotlinx.coroutines, kotlinx-io, kotlinx.serialization', 'Apache-2.0', 'https://kotlinlang.org/', [apache], null],
+    ['AndroidX libraries', 'Apache-2.0', 'https://developer.android.com/jetpack/androidx', [apache], null],
+    ['Apache Commons Compress, IO, Lang, Codec', 'Apache-2.0', 'https://commons.apache.org/', ['android/app/licenses/Apache-Commons-NOTICE.txt', apache],
+        'Unpacks the seed. Their NOTICE files come first in the text.'],
+    ['XZ for Java', '0BSD', 'https://tukaani.org/xz/java.html', ['android/app/licenses/0BSD.txt'], 'Decompresses the seed.'],
+    ['zstd-jni, with Zstandard', 'BSD-2-Clause AND BSD-3-Clause', 'https://github.com/luben/zstd-jni', ['android/app/licenses/zstd-jni-BSD-2-Clause.txt', 'android/app/licenses/zstd-BSD-3-Clause.txt'],
+        'Decompresses .zst downloads. Zstandard is BSD-3-Clause or GPL-2.0-only; it is used here under the BSD license.'],
+    ['SLF4J API', 'MIT', 'https://www.slf4j.org/', ['android/app/licenses/slf4j-MIT.txt'], null],
+    ['Typesafe Config, Jansi, JetBrains annotations, Guava ListenableFuture', 'Apache-2.0', null, [apache], 'Pulled in by Ktor and AndroidX.'],
+    ['marked', 'MIT', 'https://marked.js.org/', ["$vendor/LICENSE.marked.txt"], 'Markdown in the web pages.'],
+    ['DOMPurify', 'MPL-2.0 OR Apache-2.0', 'https://github.com/cure53/DOMPurify', ["$vendor/LICENSE.dompurify.txt"], 'Used under the Apache-2.0 license.'],
+    ['highlight.js', 'BSD-3-Clause', 'https://highlightjs.org/', ["$vendor/LICENSE.highlight.js.txt"], 'Code highlighting in the web pages.'],
+    ['qrcode-generator', 'MIT', 'https://github.com/kazuhikoarase/qrcode-generator', ["$vendor/LICENSE.qrcode-generator.txt"], 'The pairing QR code.'],
+]
+
+abstract class Notices extends DefaultTask {
+    @Input abstract Property<String> getEntries()
+    @Input abstract Property<String> getAppName()
+    @InputFiles abstract ConfigurableFileCollection getTexts()
+    @Internal abstract DirectoryProperty getRepo()
+    @InputFile abstract RegularFileProperty getSeedPackages()
+    @OutputDirectory abstract DirectoryProperty getOutputDir()
+    @javax.inject.Inject abstract FileSystemOperations getFs()
+
+    @TaskAction void run() {
+        def repo = repo.get().asFile
+        def dir = new File(outputDir.get().asFile, 'web/admin/licenses')
+        fs.delete { delete outputDir.get().asFile }
+        dir.mkdirs()
+        def index = []
+        new JsonSlurper().parseText(entries.get()).each { e ->
+            def bodies = e.texts.collect { path ->
+                if (path == 'seed:packages') {
+                    def lines = seedPackages.get().asFile.readLines('UTF-8').findAll { it.trim() }
+                    return "The seed's ${lines.size()} Debian packages (package, version, source package, source version):\n\n" +
+                        lines.collect { it.split('\t').join('  ') }.join('\n') + '\n'
+                }
+                def f = new File(repo, path)
+                if (!f.isFile()) {
+                    // proot's texts come with its build (native/build.sh), like the binaries.
+                    if (path.startsWith('native/out/')) { logger.warn("notices: $path is missing (run native/build.sh)"); return null }
+                    throw new GradleException("notices: the license text $path for ${e.name} is missing")
+                }
+                f.getText('UTF-8')
+            }.findAll { it != null }
+            def text = null
+            if (bodies) {
+                // Named after the content, so the same text (Apache-2.0) is stored once.
+                def body = bodies.join('\n\n')
+                text = java.security.MessageDigest.getInstance('SHA-256').digest(body.getBytes('UTF-8'))
+                        .encodeHex().toString().substring(0, 16) + '.txt'
+                def f = new File(dir, text)
+                if (!f.exists()) f.setText(body, 'UTF-8')
+            }
+            index << [name: e.name, license: e.license, url: e.url, note: e.note, text: text]
+        }
+        new File(dir, 'index.json').setText(JsonOutput.prettyPrint(JsonOutput.toJson([app: appName.get(), entries: index])), 'UTF-8')
+    }
+}
+
+def repoDir = rootProject.file('..')
+def noticesTask = tasks.register('notices', Notices) {
+    appName.set(displayName)
+    entries.set(JsonOutput.toJson(noticeEntries.collect { n -> [name: n[0], license: n[1], url: n[2], texts: n[3], note: n[4]] }))
+    texts.from(noticeEntries.collectMany { it[3] }.findAll { it != 'seed:packages' }.collect { new File(repoDir, it) }.findAll { it.exists() })
+    repo.set(repoDir)
+    seedPackages.set(new File(repoDir, 'rootfs/bootstrap/out/seed.packages'))
+    outputDir.set(layout.buildDirectory.dir('generated/notices'))
+}
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(noticesTask, { it.outputDir })
+    }
+}

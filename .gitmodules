@@ -1,0 +1,3 @@
+[submodule "native/proot"]
+	path = native/proot
+	url = https://github.com/termux/proot

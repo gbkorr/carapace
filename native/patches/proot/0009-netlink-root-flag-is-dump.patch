@@ -1,0 +1,125 @@
+Subject: [PATCH] netlink emulation: NLM_F_ROOT dumps; SIOCGIFNAME
+
+The emulated NETLINK_ROUTE socket (used when the host denies netlink,
+as Android does) took a request for a dump only when both bits of
+NLM_F_DUMP were set; the kernel dumps when either is
+(rtnetlink_rcv_msg() tests "nlmsg_flags & NLM_F_DUMP").  Firefox's ICE
+stack (nICEr, addrs-netlink.c) asks with NLM_F_ROOT | NLM_F_REQUEST and
+reads until NLMSG_DONE, so it got the addresses without a terminator
+and blocked in recv(2) for ever: every RTCPeerConnection hung.
+Only requests of the "get" kinds are dumps, as in the kernel: for
+RTM_NEW* the same bits are NLM_F_REPLACE and NLM_F_EXCL.
+
+SIOCGIFNAME (glibc's if_indextoname()) is answered from getifaddrs(3),
+as SIOCGIFINDEX already is: Android denies both for real interfaces, and
+nICEr names every address this way.
+
+PROOT_FAKE_NETLINK in PRoot's environment forces the emulation, for
+tests on hosts that allow netlink.  Upstreamable.
+---
+--- a/src/syscall/enter.c
++++ b/src/syscall/enter.c
+@@ -28,6 +28,7 @@
+ #include <unistd.h>      /* close(2), */
+ #include <limits.h>      /* PATH_MAX, */
+ #include <string.h>      /* strcpy */
++#include <stdlib.h>      /* getenv(3) */
+ #include <stdbool.h>     /* bool */
+ #include <stdint.h>      /* uint32_t */
+ #include <sys/prctl.h>   /* PR_SET_DUMPABLE */
+@@ -606,6 +607,13 @@
+ 	if (cached != PROBE_UNKNOWN)
+ 		return cached == PROBE_BLOCKED;
+ 
++	/* For tests on hosts that do allow netlink (native/test/
++	 * netlink-host-test.sh in Ratbox): use the emulation anyway.  */
++	if (getenv("PROOT_FAKE_NETLINK") != NULL) {
++		cached = PROBE_BLOCKED;
++		return true;
++	}
++
+ 	/* Mirror what bubblewrap's loopback_setup() does: socket() then
+ 	 * bind() with nl_groups == 0.  Some hosts permit socket creation
+ 	 * but reject bind() under separate SELinux/AppArmor/seccomp
+@@ -1450,7 +1458,16 @@
+ 	type  = hdr.nlmsg_type;
+ 	flags = hdr.nlmsg_flags;
+ 	seq   = hdr.nlmsg_seq;
+-	dump  = (flags & NLM_F_DUMP) == NLM_F_DUMP;
++	/* The kernel dumps when *either* bit of NLM_F_DUMP (NLM_F_ROOT,
++	 * NLM_F_MATCH) is set -- rtnetlink_rcv_msg() tests
++	 * "nlmsg_flags & NLM_F_DUMP".  Firefox's ICE stack (nICEr's
++	 * addrs-netlink.c) sends RTM_GETADDR with NLM_F_ROOT alone and
++	 * reads until NLMSG_DONE: answered as a single get, without a
++	 * terminator, it blocked in recv(2) for ever, and with it every
++	 * RTCPeerConnection.  Only for the "get" kinds (type & 3 == 2,
++	 * as in the kernel): for "new" requests the same bits are
++	 * NLM_F_REPLACE and NLM_F_EXCL, and want an acknowledgement.  */
++	dump  = (flags & NLM_F_DUMP) != 0 && (type & 3) == 2;
+ 
+ 	switch (type) {
+ 	case RTM_GETLINK: {
+@@ -1826,6 +1843,51 @@
+ }
+ 
+ /**
++ * The other direction, SIOCGIFNAME (glibc's if_indextoname()), which
++ * Android denies the same way: answer it from the host's interface list
++ * (getifaddrs(3), which keeps working there).  Firefox's ICE stack names
++ * every local address this way and gathered no candidate without it.
++ * Reads ifr_ifindex and writes ifr_name only, see above.  Returns false
++ * for an unknown index, leaving the real ioctl to run.
++ */
++static bool maybe_fake_siocgifname(Tracee *tracee, word_t arg)
++{
++	struct ifaddrs *ifaddr, *ifa;
++	char name[IFNAMSIZ];
++	bool found = false;
++	int ifindex;
++
++	if (arg == 0)
++		return false;
++	if (read_data(tracee, &ifindex, arg + IFNAMSIZ, sizeof(ifindex)) < 0 || ifindex <= 0)
++		return false;
++	if (getifaddrs(&ifaddr) != 0)
++		return false;
++
++	for (ifa = ifaddr; ifa != NULL && !found; ifa = ifa->ifa_next) {
++		int index;
++
++		if (ifa->ifa_name == NULL)
++			continue;
++		if (ifa->ifa_addr != NULL && ifa->ifa_addr->sa_family == AF_PACKET)
++			index = ((struct sockaddr_ll *) ifa->ifa_addr)->sll_ifindex;
++		else
++			index = (int) if_nametoindex(ifa->ifa_name);
++		if (index != ifindex)
++			continue;
++
++		memset(name, 0, sizeof(name));
++		strncpy(name, ifa->ifa_name, IFNAMSIZ - 1);
++		found = true;
++	}
++	freeifaddrs(ifaddr);
++
++	if (!found)
++		return false;
++	return write_data(tracee, arg, name, sizeof(name)) == 0;
++}
++
++/**
+  * Detect /proc/<pid|self>/{uid_map,gid_map,setgroups}, which sandbox
+  * helpers like bubblewrap write to during user-namespace setup.  The
+  * tracee cannot really create namespaces under PRoot, so silently
+@@ -2984,6 +3046,11 @@
+ 			poke_reg(tracee, SYSARG_RESULT, 0);
+ 			set_sysnum(tracee, PR_void);
+ 			break;
++		}
++		if (cmd == SIOCGIFNAME && maybe_fake_siocgifname(tracee, arg)) {
++			poke_reg(tracee, SYSARG_RESULT, 0);
++			set_sysnum(tracee, PR_void);
++			break;
+ 		}
+ 
+ #ifdef __ANDROID__

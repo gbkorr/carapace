@@ -1,0 +1,4 @@
+# The snapshot.debian.org time rootfs/build.sh builds from by default (YYYYMMDDTHHMMSSZ, UTC):
+# the same time gives the same package versions. Bump it with `rootfs/build.sh --bump-snapshot`
+# (or edit this line); build from today's deb.debian.org instead with `--snapshot=none`.
+20261224T000000Z

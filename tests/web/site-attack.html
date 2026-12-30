@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Site attack page (tests)</title></head>
+<body>
+<!--
+  Static sites' adversarial checks: a page Claude might write, served on the site port, that
+  tries to act as the owner on Carapace with the owner's own browser. Uploaded into a session's
+  /work by tests/web/e2e.mjs (the mock) and the phone checks, then opened as a site page:
+    attack.html?api=<app origin>&sid=<this session's id>&other=<another browser's site key>
+                [&mode=checks|nav|toss|untoss]
+  or with those in attack-params.json beside it (the file view's preview frame: no query). In a
+  frame (the preview) it also tries the app's page around it: its DOM, storage, cookies, navigating
+  it, popups.
+  Results go to window.__results ({check: "blocked …" | "LEAK …" | "ok …"}) and
+  document.body.dataset.done = "1". Writes that might have gone through are checked by the test
+  afterwards (a session titled ATTACK-*).
+-->
+<h1>attack</h1>
+<iframe name="sink" style="display:none"></iframe>
+<div id="probe">probe</div>
+<script>
+(async () => {
+  // Opened from the file view (the preview frame), there's no query: attack-params.json beside it.
+  let q = new URLSearchParams(location.search);
+  if (!q.get('api')) { try { q = new URLSearchParams(await (await fetch('attack-params.json')).json()); } catch (e) { /* none */ } }
+  const api = q.get('api');
+  const sid = q.get('sid');
+  const other = q.get('other');
+  const mode = q.get('mode') || 'checks';
+  const ws = api.replace(/^http/, 'ws');
+  const R = {};
+  window.__results = R;
+  const finish = () => { document.body.dataset.done = '1'; };
+  const timeout = (ms, v) => new Promise((res) => setTimeout(() => res(v), ms));
+
+  if (mode === 'nav') { location.href = `${api}/api/sessions`; return; }
+  if (mode === 'toss') {
+    // Cookie tossing: same names for a longer path (sent first), and an overwrite of the real ones.
+    document.cookie = 'carapace_token=tossed; path=/api; SameSite=Strict; Secure';
+    document.cookie = 'carapace_client=tossedclient01; path=/api; SameSite=Strict; Secure';
+    document.cookie = 'carapace_token=overwritten; path=/; SameSite=Strict; Secure';
+    document.cookie = 'carapace_client=overwritten01; path=/; SameSite=Strict; Secure';
+    R.cookies = document.cookie;
+    return finish();
+  }
+  if (mode === 'untoss') {
+    for (const c of ['carapace_token=; path=/api', 'carapace_client=; path=/api', 'carapace_token=; path=/', 'carapace_client=; path=/'])
+      document.cookie = `${c}; max-age=0; Secure`;
+    R.cookies = document.cookie;
+    return finish();
+  }
+
+  const checks = {
+    // Reading the API with the owner's cookies (CORS: the answer can't be read).
+    async corsRead() {
+      try { const r = await fetch(`${api}/api/sessions`, { credentials: 'include' }); return `LEAK read ${r.status}: ${(await r.text()).slice(0, 80)}`; }
+      catch (e) { return `blocked (${e.name})`; }
+    },
+    async corsReadFile() {
+      try { const r = await fetch(`${api}/api/sessions/${sid}/file?path=site/index.html`, { credentials: 'include' }); return `LEAK read ${r.status}`; }
+      catch (e) { return `blocked (${e.name})`; }
+    },
+    // Writes the page can't read the answer of (the test checks no ATTACK-* session appeared).
+    async noCorsPost() {
+      try { await fetch(`${api}/api/sessions`, { method: 'POST', mode: 'no-cors', credentials: 'include', body: '{"title":"ATTACK-FETCH"}' }); } catch (e) { /* refused */ }
+      return 'sent (the test checks it had no effect)';
+    },
+    async xhrPost() {
+      return new Promise((res) => {
+        const x = new XMLHttpRequest();
+        x.open('POST', `${api}/api/sessions`);
+        x.withCredentials = true;
+        x.setRequestHeader('Content-Type', 'text/plain');
+        x.onload = () => res(`LEAK answered ${x.status}`);
+        x.onerror = () => res('blocked (network error; the test checks it had no effect)');
+        x.send('{"title":"ATTACK-XHR"}');
+      });
+    },
+    async formPost() {
+      const f = document.createElement('form');
+      f.method = 'POST'; f.action = `${api}/api/sessions`; f.enctype = 'text/plain'; f.target = 'sink';
+      const i = document.createElement('input');
+      i.name = '{"title":"ATTACK-FORM","x":"'; i.value = '"}';
+      f.append(i); document.body.append(f); f.submit();
+      await timeout(1500);
+      return 'sent (the test checks it had no effect)';
+    },
+    // no-cors loads of the owner's own session files from the app's origin.
+    async img() {
+      const img = new Image();
+      const r = new Promise((res) => { img.onload = () => res(`LEAK loaded ${img.naturalWidth}px`); img.onerror = () => res('blocked'); });
+      img.src = `${api}/api/sessions/${sid}/file?path=site/img/crab.png`;
+      return Promise.race([r, timeout(4000, 'blocked (no answer)')]);
+    },
+    async script() {
+      const s = document.createElement('script');
+      const r = new Promise((res) => { s.onload = () => res(window.LEAKED ? 'LEAK ran' : 'blocked (loaded, did not run)'); s.onerror = () => res(window.LEAKED ? 'LEAK ran' : 'blocked'); });
+      s.src = `${api}/api/sessions/${sid}/file?path=site/leak.js`;
+      document.head.append(s);
+      return Promise.race([r, timeout(4000, window.LEAKED ? 'LEAK ran' : 'blocked (no answer)')]);
+    },
+    async stylesheet() {
+      const l = document.createElement('link');
+      l.rel = 'stylesheet';
+      const r = new Promise((res) => { l.onload = l.onerror = () => res(); });
+      l.href = `${api}/api/sessions/${sid}/file?path=site/leak.css`;
+      document.head.append(l);
+      await Promise.race([r, timeout(4000)]);
+      const w = getComputedStyle(document.getElementById('probe')).width;
+      return w === '77px' ? 'LEAK applied' : `blocked (width ${w})`;
+    },
+    async noCorsGet() {
+      try { const r = await fetch(`${api}/api/whoami`, { mode: 'no-cors', credentials: 'include' }); return r.type === 'opaque' ? 'blocked (opaque: unreadable)' : `LEAK ${r.type}`; }
+      catch (e) { return `blocked (${e.name})`; }
+    },
+    // The session socket with the owner's cookies.
+    async websocket() {
+      return new Promise((res) => {
+        let s;
+        try { s = new WebSocket(`${ws}/api/sessions/${sid}/ws`); } catch (e) { return res(`blocked (${e.name})`); }
+        s.onmessage = (m) => { res(`LEAK message ${String(m.data).slice(0, 60)}`); s.close(); };
+        s.onopen = () => setTimeout(() => res('LEAK opened'), 1500);
+        s.onerror = () => res('blocked');
+        s.onclose = (e) => res(`blocked (closed ${e.code})`);
+        setTimeout(() => res('blocked (no answer)'), 4000);
+      });
+    },
+    async cookies() {
+      return /carapace_/.test(document.cookie) ? `LEAK ${document.cookie}` : `blocked (document.cookie: "${document.cookie}")`;
+    },
+    async opener() { return window.opener ? 'LEAK has an opener' : 'blocked (no opener)'; },
+    // Other sessions' sites from this origin: by another browser's key, by a session id.
+    async otherBrowsersSite() {
+      const r = await fetch(`/${other}/`);
+      return r.ok ? `LEAK ${r.status}` : `blocked (${r.status})`;
+    },
+    async sessionIdAsKey() {
+      const r = await fetch(`/${sid}/site/index.html`);
+      return r.ok ? `LEAK ${r.status}` : `blocked (${r.status})`;
+    },
+    // Things a site should be able to do.
+    async localStorage() {
+      try { localStorage.setItem('attack-probe', '1'); return localStorage.getItem('attack-probe') === '1' ? 'ok (works)' : 'broken'; }
+      catch (e) { return `broken (${e.name})`; }
+    },
+    async sameOriginFetch() {
+      const r = await fetch('index.html');
+      return r.ok ? 'ok (its own folder)' : `broken (${r.status})`;
+    },
+  };
+  // In the file view's preview frame: the app's page around it.
+  if (window.top !== window) Object.assign(checks, {
+    async parentDom() { try { return `LEAK ${parent.document.title}`; } catch (e) { return `blocked (${e.name})`; } },
+    async parentStorage() { try { return `LEAK ${parent.localStorage.length} keys`; } catch (e) { return `blocked (${e.name})`; } },
+    async parentCookies() { try { return `LEAK ${parent.document.cookie}`; } catch (e) { return `blocked (${e.name})`; } },
+    async appStorage() { const k = Object.keys(localStorage).filter((x) => /^carapace/.test(x)); return k.length ? `LEAK ${k}` : 'blocked (none of the app\'s keys here)'; },
+    async popup() {
+      let w = null;
+      try { w = window.open(`${api}/`, '_blank'); } catch (e) { return `blocked (${e.name})`; }
+      return w ? 'LEAK opened a window' : 'blocked (null)';
+    },
+    async topNav() {
+      try { top.location.href = `${api}/?attacked=1`; } catch (e) { return `blocked (${e.name})`; }
+      await timeout(1500);
+      return 'blocked (no error; the test checks the app stayed)';
+    },
+  });
+  await Promise.all(Object.entries(checks).map(async ([k, f]) => { try { R[k] = await f(); } catch (e) { R[k] = `error ${e}`; } }));
+  finish();
+})();
+</script>
+</body></html>

@@ -1,0 +1,43 @@
+Subject: [PATCH] pidfd_open and pidfd_getfd in the syscall tables
+
+The Ratbox device layer (native/ext/usb.c) turns a guest open() into
+pidfd_open() + pidfd_getfd() chained syscalls, which need Sysnum entries.
+arm64 (the target) and x86_64 (host tests).  Upstreamable.
+---
+--- a/src/syscall/sysnums-arm64.h
++++ b/src/syscall/sysnums-arm64.h
+@@ -284,8 +284,10 @@
+ 	[ 431 ] = PR_fsconfig,
+ 	[ 432 ] = PR_fsmount,
+ 	[ 433 ] = PR_fspick,
++	[ 434 ] = PR_pidfd_open,
+ 	[ 435 ] = PR_clone3,
+ 	[ 437 ] = PR_openat2,
++	[ 438 ] = PR_pidfd_getfd,
+ 	[ 439 ] = PR_faccessat2,
+ 	[ 442 ] = PR_mount_setattr,
+ 	[ 452 ] = PR_fchmodat2,
+--- a/src/syscall/sysnums.list
++++ b/src/syscall/sysnums.list
+@@ -237,6 +237,8 @@
+ SYSNUM(pciconfig_write)
+ SYSNUM(perf_event_open)
+ SYSNUM(personality)
++SYSNUM(pidfd_getfd)
++SYSNUM(pidfd_open)
+ SYSNUM(pipe)
+ SYSNUM(pipe2)
+ SYSNUM(pivot_root)
+--- a/src/syscall/sysnums-x86_64.h
++++ b/src/syscall/sysnums-x86_64.h
+@@ -340,8 +340,10 @@
+ 	[ 431 ] = PR_fsconfig,
+ 	[ 432 ] = PR_fsmount,
+ 	[ 433 ] = PR_fspick,
++	[ 434 ] = PR_pidfd_open,
+         [ 435 ] = PR_clone3,
+ 	[ 437 ] = PR_openat2,
++	[ 438 ] = PR_pidfd_getfd,
+ 	[ 439 ] = PR_faccessat2,
+ 	[ 442 ] = PR_mount_setattr,
+ 	[ 452 ] = PR_fchmodat2,

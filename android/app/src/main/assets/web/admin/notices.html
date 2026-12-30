@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Open-source licenses</title>
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../theme.css">
+<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="../brand.css">
+<script type="module" src="js/notices.js"></script>
+</head>
+<body>
+<header class="top top-start">
+  <a class="back" href="./">&larr; Back</a>
+  <span class="brand">Open-source licenses</span>
+</header>
+
+<main class="notices">
+  <section class="card" aria-labelledby="h-notices">
+    <h2 id="h-notices">What this app contains</h2>
+    <p id="notices-lead" class="lead">The app and the open-source software in it, with their licenses. Tap one for its license text.</p>
+    <p id="notices-error" class="banner banner-err" hidden></p>
+    <ul id="notices" class="notice-list"></ul>
+    <p class="note">Not in the app: <span id="agent-source">Claude Code (downloaded from Anthropic, under Anthropic’s terms)</span> and the rest of the Linux system, which comes from Debian’s mirrors under each package’s own license.</p>
+  </section>
+</main>
+</body>
+</html>

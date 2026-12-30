@@ -1,0 +1,28 @@
+{
+ "tag_name": "v2.6.7",
+ "name": "v2.6.7",
+ "published_at": "2026-12-22T10:06:34Z",
+ "assets": [
+  {
+   "name": "opencode-linux-arm64-musl.tar.gz",
+   "content_type": "application/x-gtar",
+   "size": 126516829,
+   "digest": "sha256:5395ecbc685f6ead39d783c8fbb9cbdd0fbbd09b6435283e1ca7cb15f96074cc",
+   "browser_download_url": "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-linux-arm64-musl.tar.gz"
+  },
+  {
+   "name": "opencode-linux-arm64.tar.gz",
+   "content_type": "application/x-gtar",
+   "size": 127608651,
+   "digest": "sha256:0dfa90d9c80b232d017b6d14432306e47ed491eb9e99efdf2a8c2b4e261ee184",
+   "browser_download_url": "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-linux-arm64.tar.gz"
+  },
+  {
+   "name": "SHA256SUMS",
+   "content_type": "application/octet-stream",
+   "size": 2338,
+   "digest": "sha256:142712108dee1656fab04c27aa0aa8602b70a017d12125b7392b04d5f6398ff6",
+   "browser_download_url": "https://github.com/anomalyco/opencode/releases/download/v2.6.7/SHA256SUMS"
+  }
+ ]
+}

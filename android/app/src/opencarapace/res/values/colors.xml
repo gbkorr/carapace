@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- OpenCarapace: the purple of src/opencarapace/assets/web/brand.css. -->
+    <color name="bg">#f8f7fb</color>
+    <!-- The accent: the launcher icon's background, the notification's tint (white on it: 6.3:1). -->
+    <color name="brand_accent">#7a3fc2</color>
+</resources>

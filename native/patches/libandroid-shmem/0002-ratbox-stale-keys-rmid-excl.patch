@@ -1,0 +1,261 @@
+Ratbox changes to libandroid-shmem 0.7, round 2 (on top of 0001; native/README.md → SysV IPC):
+- a shmget() of a key whose link names a segment of the helper's own socket that it no
+  longer has (after IPC_RMID, or a link left by an earlier process with that socket id)
+  connected to its own socket and deadlocked: the listening thread waited for the mutex
+  the asking thread held (PostgreSQL's initdb hung proot for ever). Such a link is stale
+  now, and the owner of another socket is asked without the mutex held;
+- IPC_RMID frees the key at once (its link goes, also for another process's segment), as
+  the kernel does; libandroid_shm_unkey() does only that, for a segment still attached;
+- shmget() honours IPC_CREAT (ENOENT without it), IPC_EXCL (EEXIST) and the size (EINVAL);
+- socket ids are 15 bits, so shmids stay positive where pids go above 0x7fff;
+- where /dev/ashmem is denied (run-as's runas_app domain), segments are memfds.
+
+--- a/shmem.c	2026-11-28 09:58:30.570394693 -0800
++++ b/shmem.c	2026-11-28 10:08:11.112162142 -0800
+@@ -16,6 +16,9 @@
+ #include <sys/un.h>
+ #include <unistd.h>
+ #include <paths.h>
++#include <dirent.h>
++#include <sys/stat.h>
++#include <sys/syscall.h>
+ 
+ #if __ANDROID_API__ < 26
+ #define __u32 uint32_t
+@@ -118,7 +121,13 @@
+ #if __ANDROID_API__ >= 26
+ 	return ASharedMemory_getSize(fd);
+ #else
+-	return TEMP_FAILURE_RETRY(ioctl(fd, ASHMEM_GET_SIZE, NULL));
++	int size = TEMP_FAILURE_RETRY(ioctl(fd, ASHMEM_GET_SIZE, NULL));
++	if (size < 0) {
++		/* Ratbox: a memfd (below).  */
++		struct stat st;
++		if (fstat(fd, &st) == 0) size = st.st_size;
++	}
++	return size;
+ #endif
+ }
+ 
+@@ -136,7 +145,19 @@
+ #else
+ 	// From https://android.googlesource.com/platform/system/core/+/master/libcutils/ashmem-dev.c
+ 	int fd = open("/dev/ashmem", O_RDWR);
+-	if (fd < 0) return fd;
++	if (fd < 0) {
++		/* Ratbox: where /dev/ashmem is denied (run-as's runas_app domain;
++		 * the app itself has it), a memfd. The X server's copy of this
++		 * library sizes segments with ASHMEM_GET_SIZE, so MIT-SHM needs
++		 * ashmem; everything under proot works with either.  */
++		fd = syscall(__NR_memfd_create, name, 0);
++		if (fd < 0) return -1;
++		if (ftruncate(fd, size) != 0) {
++			close(fd);
++			return -1;
++		}
++		return fd;
++	}
+ 
+ 	char name_buffer[ASHMEM_NAME_LEN] = {0};
+ 	strncpy(name_buffer, name, sizeof(name_buffer));
+@@ -256,7 +277,9 @@
+ 	memmove(&shmem[idx], &shmem[idx+1], (shmem_amount - idx) * sizeof(shmem_t));
+ }
+ 
+-static int ashv_read_remote_segment(int shmid)
++/* Ratbox: the descriptor (and key, size) of a segment another process serves;
++ * called without the mutex.  */
++static int ashv_fetch_remote_segment(int shmid, key_t *out_key, int *out_size)
+ {
+ 	struct sockaddr_un addr;
+ 	memset(&addr, 0, sizeof(addr));
+@@ -264,7 +287,7 @@
+ 	sprintf(&addr.sun_path[1], ANDROID_SHMEM_SOCKNAME, ashv_socket_id_from_shmid(shmid));
+ 	int addrlen = sizeof(addr.sun_family) + strlen(&addr.sun_path[1]) + 1;
+ 
+-	int recvsock = socket(AF_UNIX, SOCK_STREAM, 0);
++	int recvsock = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+ 	if (recvsock == -1) {
+ 		DBG ("%s: cannot create UNIX socket: %s", __PRETTY_FUNCTION__, strerror(errno));
+ 		return -1;
+@@ -275,7 +298,7 @@
+ 		return -1;
+ 	}
+ 
+-	if (send(recvsock, &shmid, sizeof(shmid), 0) != sizeof(shmid)) {
++	if (send(recvsock, &shmid, sizeof(shmid), MSG_NOSIGNAL) != sizeof(shmid)) {
+ 		DBG ("%s: send() failed on socket %s: %s", __PRETTY_FUNCTION__, addr.sun_path + 1, strerror(errno));
+ 		close(recvsock);
+ 		return -1;
+@@ -299,10 +322,38 @@
+ 	int size = ashmem_get_size_region(descriptor);
+ 	if (size == 0 || size == -1) {
+ 		DBG ("%s: ERROR: ashmem_get_size_region() returned %d on socket %s: %s", __PRETTY_FUNCTION__, size, addr.sun_path + 1, strerror(errno));
++		close(descriptor);
+ 		return -1;
+ 	}
++	*out_key = key;
++	*out_size = size;
++	return descriptor;
++}
+ 
+-	int idx = shmem_amount;
++/* Called with the mutex held, which is released while the owner is asked.  */
++static int ashv_read_remote_segment(int shmid)
++{
++	/* Ratbox: a segment of our own socket that we don't have is gone (removed,
++	 * or a key link left by an earlier process that had our socket id). Asking
++	 * our own socket for it deadlocked: our listening thread waits for the mutex
++	 * this thread holds while it waits for the answer (PostgreSQL's initdb, a
++	 * key made again after IPC_RMID).  */
++	if (ashv_socket_id_from_shmid(shmid) == ashv_local_socket_id) return -1;
++
++	/* Ratbox: not with the mutex held: the owner may be asking us meanwhile.  */
++	key_t key;
++	int size;
++	pthread_mutex_unlock(&mutex);
++	int descriptor = ashv_fetch_remote_segment(shmid, &key, &size);
++	pthread_mutex_lock(&mutex);
++	if (descriptor < 0) return -1;
++
++	int idx = ashv_find_local_index(shmid);
++	if (idx != -1) {	/* another thread got it meanwhile */
++		close(descriptor);
++		return idx;
++	}
++	idx = shmem_amount;
+ 	shmem_amount ++;
+ 	shmem = realloc(shmem, shmem_amount * sizeof(shmem_t));
+ 	shmem[idx].id = shmid;
+@@ -314,13 +365,65 @@
+ 	return idx;
+ }
+ 
++/* Ratbox: IPC_RMID detaches the key from the segment at once, as the kernel
++ * does: its link goes (if it still names this segment), so the next shmget()
++ * of the key makes a new segment. Called with the mutex held.  */
++static void ashv_unkey(int shmid)
++{
++	char path[512], target[64];
++	char want[16];
++	snprintf(want, sizeof(want), "%d", shmid);
++	int idx = ashv_find_local_index(shmid);
++	if (idx != -1 && shmem[idx].key != IPC_PRIVATE) {
++		ashv_key_symlink_path(path, sizeof(path), shmem[idx].key);
++		ssize_t n = readlink(path, target, sizeof(target) - 1);
++		if (n > 0) {
++			target[n] = '\0';
++			if (strcmp(target, want) == 0) unlink(path);
++		}
++		shmem[idx].key = IPC_PRIVATE;
++		return;
++	}
++	if (idx != -1) return;
++	/* Another process's segment: find its key's link.  */
++	const char *dir = getenv("PROOT_TMP_DIR");
++	if (dir == NULL || *dir == '\0') dir = "/data/local/tmp";
++	DIR *d = opendir(dir);
++	if (d == NULL) return;
++	struct dirent *e;
++	while ((e = readdir(d)) != NULL) {
++		if (strncmp(e->d_name, "ashv_key_", 9) != 0) continue;
++		snprintf(path, sizeof(path), "%s/%s", dir, e->d_name);
++		ssize_t n = readlink(path, target, sizeof(target) - 1);
++		if (n <= 0) continue;
++		target[n] = '\0';
++		if (strcmp(target, want) == 0) unlink(path);
++	}
++	closedir(d);
++}
++
++/* Ratbox: for PRoot, IPC_RMID of a segment its processes still have attached:
++ * the key is freed now, the segment when the last one detaches.  */
++int libandroid_shm_unkey(int shmid)
++{
++	ashv_check_pid();
++	pthread_mutex_lock(&mutex);
++	ashv_unkey(shmid);
++	pthread_mutex_unlock(&mutex);
++	return 0;
++}
++
+ /* Get shared memory area identifier. */
+ int shmget(key_t key, size_t size, int flags)
+ {
+-	(void) flags;
+-
+ 	ashv_check_pid();
+ 
++	/* Ratbox: as the kernel: a new segment needs IPC_CREAT and a size.  */
++	if (key == IPC_PRIVATE && size == 0) {
++		errno = EINVAL;
++		return -1;
++	}
++
+ 	// Counter wrapping around at 15 bits.
+ 	static size_t shmem_counter = 0;
+ 
+@@ -337,7 +440,10 @@
+ 			int len;
+ 			memset (&addr, 0, sizeof(addr));
+ 			addr.sun_family = AF_UNIX;
+-			ashv_local_socket_id = (getpid() + i) & 0xffff;
++			/* Ratbox: 15 bits, so that shmids (socket id << 16 | counter) stay
++			 * positive where pids go above 0x7fff (pid_max 4194304).  */
++			ashv_local_socket_id = (getpid() + i) & 0x7fff;
++			if (ashv_local_socket_id == 0) continue;
+ 			sprintf(&addr.sun_path[1], ANDROID_SHMEM_SOCKNAME, ashv_local_socket_id);
+ 			len = sizeof(addr.sun_family) + strlen(&addr.sun_path[1]) + 1;
+ 			if (bind(sock, (struct sockaddr *)&addr, len) != 0) continue;
+@@ -386,8 +492,17 @@
+ 					}
+ 
+ 					if (idx != -1) {
++						/* Ratbox: IPC_EXCL and the size were ignored.  */
++						int found = shmem[idx].id;
++						if ((flags & IPC_CREAT) && (flags & IPC_EXCL)) {
++							found = -1;
++							errno = EEXIST;
++						} else if (size > shmem[idx].size) {
++							found = -1;
++							errno = EINVAL;
++						}
+ 						pthread_mutex_unlock(&mutex);
+-						return shmem[idx].id;
++						return found;
+ 					}
+ 				}
+ 				// TODO: Not sure we should try to remove previous owner if e.g.
+@@ -395,6 +510,13 @@
+ 				// distinguish between why ashv_read_remote_segment failed.
+ 				unlink(symlink_path);
+ 			}
++			/* Ratbox: no such key: a new segment only with IPC_CREAT (it was
++			 * always made) and a size.  */
++			if (!(flags & IPC_CREAT) || size == 0) {
++				pthread_mutex_unlock(&mutex);
++				errno = (flags & IPC_CREAT) ? EINVAL : ENOENT;
++				return -1;
++			}
+ 			// Take ownership.
+ 			// TODO: HAndle error (out of resouces, no infinite loop)
+ 			if (shmid == -1) {
+@@ -593,6 +715,7 @@
+ 	if (cmd == IPC_RMID) {
+ 		DBG("%s: IPC_RMID for shmid=%x", __PRETTY_FUNCTION__, shmid);
+ 		pthread_mutex_lock(&mutex);
++		ashv_unkey(shmid);
+ 		int idx = ashv_find_local_index(shmid);
+ 		if (idx == -1) {
+ 			DBG("%s: shmid=%x does not exist locally", __PRETTY_FUNCTION__, shmid);
+--- a/shm.h	2026-01-12 15:00:12.000000000 -0800
++++ b/shm.h	2026-11-28 09:59:28.466955832 -0800
+@@ -33,6 +33,8 @@
+ 
+ extern int libandroid_shmat_fd(int shmid, size_t* out_size);
+ extern int libandroid_shmdt_fd(int fd);
++/* Ratbox: free the key of a segment PRoot's processes still have attached (IPC_RMID).  */
++extern int libandroid_shm_unkey(int shmid);
+ 
+ __END_DECLS
+ 

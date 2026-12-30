@@ -1,0 +1,7 @@
+# Carapace: a default identity so `git commit` works in sessions (a repo's or the user's own
+# config wins).
+[user]
+	name = Claude
+	email = claude@carapace.local
+[init]
+	defaultBranch = main

@@ -1,0 +1,3 @@
+// Carapace Android build. See README.md.
+rootProject.name = 'carapace'
+include ':app'

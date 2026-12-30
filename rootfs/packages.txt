@@ -1,0 +1,45 @@
+# Packages on top of mmdebstrap's "apt" variant (Essential + apt), without Recommends.
+# Essential already brings bash, coreutils, tar, gzip, sed, grep, findutils, diffutils,
+# util-linux and bsdutils (`script`, used by the sign-in flow), perl-base, dpkg.
+# One list: the phone builds all of it, and so does build.sh (rootfs/README.md → Package groups,
+# with the sizes behind each choice).
+ca-certificates
+curl
+git
+less
+procps
+ripgrep
+xz-utils
+unzip
+python3
+python3-pip
+python3-venv
+python3-numpy
+nodejs
+npm
+# Small command-line tools
+jq file tree zip wget sqlite3 bc patch xxd
+# Native builds: pip packages without aarch64 wheels, npm native modules (node-gyp and Node's
+# headers come with npm already)
+build-essential python3-dev pkgconf
+# Python data and plotting (matplotlib's fonttools brings scipy and sympy)
+python3-matplotlib python3-pil python3-pandas python3-scipy
+python3-requests python3-bs4 python3-lxml python3-yaml
+# Fonts for matplotlib, Pillow and Chromium's screenshots
+fonts-dejavu-core fonts-liberation fonts-noto-color-emoji
+# PDFs and images
+poppler-utils imagemagick
+# Headless Chromium: the headless shell, half the memory and disk of the full browser
+# (rootfs/files/usr/local/bin/chromium makes it `chromium`)
+chromium-headless-shell
+# Bigger or more niche (the former "extras" image).
+# The full browser (/usr/bin/chromium, rootfs/files/etc/chromium.d/zz-carapace). Not Selenium
+# (Puppeteer and Playwright cover it; rootfs/README.md → Chromium)
+chromium
+fonts-noto-core
+pandoc
+ffmpeg
+libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui
+golang
+rustc cargo
+default-jdk-headless

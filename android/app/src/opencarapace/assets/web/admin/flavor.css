@@ -1,0 +1,23 @@
+/* OpenCarapace's admin styles (js/oc.js): OpenRouter's sign-in (Account)
+   and the Models card's OpenRouter group. This copy replaces main's empty admin/flavor.css in
+   OpenCarapace's APK. */
+.oc-account { display: grid; gap: .6rem; }
+.oc-or { display: grid; gap: .5rem; }
+.oc-or .actions { margin: 0; }
+.account-state[data-state="waiting"] svg { color: var(--accent); }
+/* The OpenRouter group's search (adds models to the allowlist). */
+.oc-add { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; margin-top: .6rem; }
+.oc-add .note { margin: 0; }
+.oc-add .note:empty { display: none; }
+.oc-search { display: flex; gap: .5rem; }
+.oc-search .input { flex: 1 1 auto; min-width: 0; }
+/* Not signed in to OpenRouter: the group is greyed out, with a sign-in hint. */
+.mgroup[data-off="true"] > :not(.oc-add), .mgroup[data-off="true"] .oc-add > :not(.oc-hint) { opacity: .5; }
+.oc-rows { list-style: none; margin: 0; padding: 0; max-height: 22rem; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+.oc-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .1rem .8rem; padding: .4rem .7rem; border-bottom: 1px solid var(--border); }
+.oc-row:last-child { border-bottom: 0; }
+.oc-name { overflow: hidden; text-overflow: ellipsis; font-size: .92rem; }
+.oc-detail { grid-column: 1; font-size: .78rem; color: var(--muted); overflow-wrap: anywhere; }
+.oc-row .btn { grid-row: 1 / 3; grid-column: 2; }
+.oc-rows > .muted { padding: .6rem .7rem; }
+.oc-remove { font-size: .85rem; }

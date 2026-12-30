@@ -1,0 +1,56 @@
+Ratbox: --kill-on-exit also when proot itself is killed (PTRACE_O_EXITKILL).
+
+proot kills every tracee when the first one exits (--kill-on-exit), or when
+it crashes, but it can't when it's SIGKILLed or blocked: its tracees were
+detached and ran on untraced, outside proot's path translation and fake
+ids. The app ends a proot that doesn't stop with SIGKILL (proot ignores
+SIGTERM); a proot blocked on its --shm-helper left apt-get, dpkg and
+postgres running (GAPS.md). With --kill-on-exit, PTRACE_O_EXITKILL makes
+the kernel kill them with proot (Linux >= 3.8; inherited by every new
+tracee like the other options; without kernel support, the options as
+before). See native/README.md → Ending a proot.
+
+--- a/src/tracee/event.c	2026-11-28 09:59:58.067244327 -0800
++++ b/src/tracee/event.c	2026-11-28 10:25:52.739051471 -0800
+@@ -558,13 +558,27 @@
+ 
+ 			deliver_sigtrap = true;
+ 
++			/* Ratbox: with --kill-on-exit, the kernel kills
++			 * every tracee when proot itself dies, also by
++			 * SIGKILL, when proot can't kill them itself:
++			 * they ran on untraced (Linux >= 3.8, inherited
++			 * by every new tracee like the other options).  */
++			const unsigned long exitkill =
++				tracee->killall_on_exit ? PTRACE_O_EXITKILL : 0;
++
+ 			/* Try to enable seccomp mode 2...  */
+ 			status = ptrace(PTRACE_SETOPTIONS, tracee->pid, NULL,
+-					default_ptrace_options | PTRACE_O_TRACESECCOMP);
++					default_ptrace_options | PTRACE_O_TRACESECCOMP | exitkill);
++			if (status < 0 && exitkill != 0)
++				status = ptrace(PTRACE_SETOPTIONS, tracee->pid, NULL,
++						default_ptrace_options | PTRACE_O_TRACESECCOMP);
+ 			if (status < 0) {
+ 				/* ... otherwise use default options only.  */
+ 				status = ptrace(PTRACE_SETOPTIONS, tracee->pid, NULL,
+-						default_ptrace_options);
++						default_ptrace_options | exitkill);
++				if (status < 0 && exitkill != 0)
++					status = ptrace(PTRACE_SETOPTIONS, tracee->pid, NULL,
++							default_ptrace_options);
+ 				if (status < 0) {
+ 					note(tracee, ERROR, SYSTEM, "ptrace(PTRACE_SETOPTIONS)");
+ 					exit(EXIT_FAILURE);
+--- a/src/compat.h	2026-11-01 04:14:48.000000000 -0800
++++ b/src/compat.h	2026-11-28 10:26:13.007260722 -0800
+@@ -135,6 +135,9 @@
+ #    ifndef PTRACE_O_TRACESECCOMP
+ #        define PTRACE_O_TRACESECCOMP	0x00000080
+ #    endif
++#    ifndef PTRACE_O_EXITKILL
++#        define PTRACE_O_EXITKILL	0x00100000
++#    endif
+ #    ifndef PTRACE_EVENT_FORK
+ #        define PTRACE_EVENT_FORK	1
+ #    endif

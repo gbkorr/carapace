@@ -1,0 +1,10 @@
+# Carapace (rootfs/README.md → Chromium): sessions run under proot with no user namespaces, so
+# Chromium's sandbox can't start; no GPU, no display. Sourced by /usr/bin/chromium after Debian's
+# files (CHROMIUM_USER_FLAGS in the environment still replaces them all).
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --no-sandbox --disable-gpu --no-first-run"
+# No display: headless, unless the caller chose a mode (--headless=new|old, Puppeteer's own).
+if [ -z "$DISPLAY" ] && [ -z "$WAYLAND_DISPLAY" ]; then
+	case " $* " in *" --headless"*) ;; *) export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --headless" ;; esac
+fi
+# Without the D-Bus/udev/GPU errors a session can't help (/usr/local/lib/carapace/chromium-quiet).
+if [ -r /usr/local/lib/carapace/chromium-quiet ]; then . /usr/local/lib/carapace/chromium-quiet; fi

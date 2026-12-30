@@ -1,0 +1,210 @@
+apply plugin: 'com.android.application'
+
+// proot + loader built by native/build.sh (native/README.md).
+def nativeJniLibs = file('../../native/out/jniLibs')
+
+// The Linux system is built on the phone from a seed in the APK (rootfs/README.md → Built on the
+// phone): rootfs/bootstrap/seed.sh makes rootfs/bootstrap/out/seed.tar.xz, which must match the
+// committed rootfs/bootstrap/seed.sha256; packages.txt, the hooks and rootfs/files go in beside it
+// (one source of truth with rootfs/build.sh).
+def rootfsDir = file('../../rootfs')
+def seedHash = new File(rootfsDir, 'bootstrap/seed.sha256').text.trim().split(/\s+/)[0]
+
+abstract class LinuxAssets extends DefaultTask {
+    @InputFiles abstract ConfigurableFileCollection getSources()
+    @Internal abstract DirectoryProperty getRootfs()
+    @Input abstract Property<String> getSeedSha256()
+    /** The app flavor: its own files (rootfs/files-<flavor>, over rootfs/files) and `files/flavor` for the hook. */
+    @Input abstract Property<String> getFlavor()
+    @OutputDirectory abstract DirectoryProperty getOutputDir()
+    @javax.inject.Inject abstract FileSystemOperations getFs()
+
+    @TaskAction void run() {
+        def r = rootfs.get().asFile
+        def seed = new File(r, 'bootstrap/out/seed.tar.xz')
+        if (!seed.isFile())
+            throw new GradleException("${seed} is missing. Build the seed first: rootfs/bootstrap/seed.sh (about 2 min; rootfs/README.md → The seed)")
+        def md = java.security.MessageDigest.getInstance('SHA-256')
+        seed.withInputStream { i -> byte[] b = new byte[1 << 16]; int n; while ((n = i.read(b)) > 0) md.update(b, 0, n) }
+        def got = md.digest().encodeHex().toString()
+        if (got != seedSha256.get())
+            throw new GradleException("${seed} has SHA-256 ${got}, rootfs/bootstrap/seed.sha256 says ${seedSha256.get()}. Rebuild it (rootfs/bootstrap/seed.sh) from the pinned snapshot, or commit the new seed.sha256 if the snapshot moved.")
+        def out = new File(outputDir.get().asFile, 'linux')
+        fs.delete { delete outputDir.get().asFile }
+        def stage = new File(out, 'stage')
+        fs.copy { from seed; from new File(r, 'bootstrap/out/seed.json'); into out }
+        fs.copy { from new File(r, 'bootstrap/guest.sh'); from new File(r, 'packages.txt'); into stage }
+        fs.copy { from new File(r, 'hooks'); into new File(stage, 'hooks') }
+        fs.copy { from new File(r, 'managed-settings.json'); into new File(stage, 'files') }
+        fs.copy { from new File(r, 'files'); into new File(stage, 'files/tree') }
+        def own = new File(r, "files-${flavor.get()}")
+        if (own.isDirectory()) fs.copy { from own; into new File(stage, 'files/tree') }
+        new File(stage, 'files/flavor').text = flavor.get() + '\n'
+        // Assets lose their modes: the stage's executables are listed and restored on the phone.
+        def exec = []
+        stage.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+            def rel = stage.toPath().relativize(f.toPath()).toString()
+            def treeRel = rel.startsWith('files/tree/') ? rel.substring('files/tree/'.length()) : null
+            def src = rel == 'guest.sh' ? new File(r, 'bootstrap/guest.sh') : rel.startsWith('hooks/') ? new File(r, rel)
+                : treeRel == null ? null : [new File(own, treeRel), new File(r, 'files/' + treeRel)].find { it.isFile() }
+            if (src != null && src.canExecute()) exec << rel
+        }
+        new File(stage, 'executables.txt').text = exec.sort().join('\n') + '\n'
+    }
+}
+
+// One per app flavor: OpenCarapace's tree adds rootfs/files-opencarapace (/etc/opencode).
+def linuxAssetsFor = [:]
+['carapace', 'opencarapace'].each { f ->
+    linuxAssetsFor[f] = tasks.register("linuxAssets${f.capitalize()}", LinuxAssets) {
+        rootfs.set(rootfsDir)
+        seedSha256.set(seedHash)
+        flavor.set(f)
+        sources.from(new File(rootfsDir, 'bootstrap/out/seed.tar.xz'), new File(rootfsDir, 'bootstrap/out/seed.json'),
+            new File(rootfsDir, 'bootstrap/guest.sh'), new File(rootfsDir, 'packages.txt'), new File(rootfsDir, 'hooks'),
+            new File(rootfsDir, 'files'), new File(rootfsDir, "files-${f}"), new File(rootfsDir, 'managed-settings.json'))
+        outputDir.set(layout.buildDirectory.dir("generated/linux-assets-${f}"))
+    }
+}
+tasks.register('linuxAssets') { dependsOn linuxAssetsFor.values() }
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(linuxAssetsFor[variant.flavorName], { it.outputDir })
+    }
+}
+if (!new File(nativeJniLibs, 'arm64-v8a/libproot.so').exists())
+    logger.warn("${nativeJniLibs}/arm64-v8a/libproot.so not found; run native/build.sh. Sessions won't start.")
+
+/**
+ * A flavor's identity: [name] is the name people read (gradle.properties: the launcher label, the
+ * notification, messages, the TLS certificate, the notices screen, the web pages), [backend] the
+ * agent it runs ("claude", "opencode"), its LAN [port] and static-site [sitePort], the prefix of
+ * its cookies (cookies are per host, not port: two apps paired with one browser must not share
+ * names), and the web pages' theme-color for light and dark (core/StaticAssets.kt's WebBrand).
+ */
+def brand(flavor, String name, String backend, int port, int sitePort, String cookiePrefix, String themeLight, String themeDark) {
+    flavor.resValue 'string', 'app_name', name
+    flavor.buildConfigField 'String', 'APP_NAME', '"' + name + '"'
+    flavor.buildConfigField 'String', 'BACKEND', '"' + backend + '"'
+    flavor.buildConfigField 'int', 'PORT', port.toString()
+    flavor.buildConfigField 'int', 'SITE_PORT', sitePort.toString()
+    flavor.buildConfigField 'String', 'COOKIE_PREFIX', '"' + cookiePrefix + '"'
+    flavor.buildConfigField 'String', 'THEME_LIGHT', '"' + themeLight + '"'
+    flavor.buildConfigField 'String', 'THEME_DARK', '"' + themeDark + '"'
+}
+
+android {
+    namespace 'io.github.gbkorr.carapace'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'io.github.gbkorr.carapace'
+        minSdk 26
+        // 28, not 34: Android only lets apps targeting <= 28 exec() binaries from their own data
+        // dirs, which proot needs (as Termux and Ratbox). Sideloaded only, by design.
+        //noinspection ExpiredTargetSdkVersion
+        targetSdk 28
+        versionCode 1
+        versionName '0.1.0'
+        ndk.abiFilters 'arm64-v8a'
+        buildConfigField 'String', 'SEED_SHA256', '"' + seedHash + '"'
+    }
+
+    // Two apps from one codebase: Carapace runs Claude Code, OpenCarapace runs
+    // OpenCode. Each has its own app id (both install side by side), name, ports, cookie names,
+    // colours and icons (src/<flavor>/res, src/<flavor>/assets/web overlaying main's) and agent
+    // backend (BuildConfig.BACKEND → Backends.kt). `./gradlew assembleDebug` builds both;
+    // `assembleCarapaceDebug` / `assembleOpencarapaceDebug` one (android/README.md → Building).
+    flavorDimensions 'app'
+    productFlavors {
+        carapace {
+            dimension 'app'
+            applicationId 'io.github.gbkorr.carapace'
+            brand(delegate, providers.gradleProperty('carapaceName').get(), 'claude', 8642, 8643, 'carapace', '#faf8f6', '#171513')
+        }
+        opencarapace {
+            dimension 'app'
+            applicationId 'io.github.gbkorr.opencarapace'
+            brand(delegate, providers.gradleProperty('opencarapaceName').get(), 'opencode', 8644, 8645, 'opencarapace', '#f8f7fb', '#15141a')
+        }
+    }
+
+    sourceSets.main.jniLibs.srcDirs += nativeJniLibs
+    // proot is exec()ed, so it must be a real file in nativeLibraryDir.
+    packaging.jniLibs.useLegacyPackaging true
+    // The seed is already xz: stored as it is (its length readable, no second compression).
+    androidResources.noCompress += 'xz'
+    packaging.resources.excludes += ['META-INF/INDEX.LIST', 'META-INF/io.netty.versions.properties', 'META-INF/*.kotlin_module']
+
+    // Release signing (docs/releasing.md): a properties file outside the repository named by the
+    // Gradle property or environment variable CARAPACE_SIGNING, with storeFile (relative to the
+    // file's folder or absolute), storePassword, keyAlias and keyPassword. Without it release
+    // builds are unsigned (a clone of the repository still builds).
+    def signingPath = providers.gradleProperty('CARAPACE_SIGNING').orElse(providers.environmentVariable('CARAPACE_SIGNING')).orNull
+    if (signingPath) {
+        def signingFile = file(signingPath)
+        if (!signingFile.isFile()) throw new GradleException("CARAPACE_SIGNING: no file ${signingFile}")
+        def sp = new Properties()
+        signingFile.withInputStream { sp.load(it) }
+        ['storeFile', 'storePassword', 'keyAlias', 'keyPassword'].each {
+            if (!sp.getProperty(it)) throw new GradleException("CARAPACE_SIGNING: ${signingFile} has no ${it}")
+        }
+        signingConfigs {
+            release {
+                def store = new File(sp.getProperty('storeFile'))
+                storeFile store.isAbsolute() ? store : new File(signingFile.parentFile, store.path)
+                storePassword sp.getProperty('storePassword')
+                keyAlias sp.getProperty('keyAlias')
+                keyPassword sp.getProperty('keyPassword')
+                // v2 for Android 8, v3 (Android 9+) so the key can be rotated later.
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (signingPath) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildFeatures.buildConfig true
+    buildFeatures.resValues true
+    testOptions.unitTests.returnDefaultValues = false
+    // core/WorkTree.kt's JVM tests open files by /proc/self/fd/<n> like the phone; the fd number
+    // of a FileChannel is private (JvmFileSys in the tests reads it by reflection).
+    testOptions.unitTests.all { jvmArgs '--add-opens=java.base/sun.nio.ch=ALL-UNNAMED', '--add-opens=java.base/java.io=ALL-UNNAMED' }
+}
+
+dependencies {
+    def ktor = '3.1.3'
+    implementation "io.ktor:ktor-server-core:$ktor"
+    implementation "io.ktor:ktor-server-cio:$ktor"
+    implementation "io.ktor:ktor-server-websockets:$ktor"
+    implementation 'androidx.core:core-ktx:1.13.1'
+    // The seed (.tar.xz): pure-JVM tar + xz, as Ratbox.
+    implementation 'org.apache.commons:commons-compress:1.27.1'
+    implementation 'org.tukaani:xz:1.10'
+    // Claude Code's claude.zst (130 MB instead of 350): zstd-jni's Android build (native, arm64 only here).
+    implementation 'com.github.luben:zstd-jni:1.5.7-4@aar'
+
+    // Host JVM tests of core/ (no Android): org.json is Android's own, so the tests need a copy.
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20250517'
+}
+
+// Third-party notices for the admin page (assets/web/admin/notices.html).
+apply from: "notices.gradle"
+
+// `./gradlew testDebugUnitTest`: both flavors' JVM tests (as before the flavors; android/README.md → Building).
+tasks.register('testDebugUnitTest') {
+    group = 'verification'
+    description = 'Runs the debug unit tests of both flavors.'
+    dependsOn 'testCarapaceDebugUnitTest', 'testOpencarapaceDebugUnitTest'
+}

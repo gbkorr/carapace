@@ -1,0 +1,75 @@
+# WebBrand's rewrites in OpenCarapace (WebBrandAuditTest): every non-comment line of the web assets
+# with "Carapace", "Claude Code" or "Claude". Each is display text (audited);
+# a new line must be too: no comparisons, matching, protocol fields or model ids.
+main:admin/index.html: <h2 id="h-account">Claude account</h2>
+main:admin/index.html: <p class="lead">Three steps, once: the Linux system sessions run in, Claude Code, and your Claude account.</p>
+main:admin/index.html: <p class="lead">Your global <code>CLAUDE.md</code>: Claude Code reads it in every session (read-only there).</p>
+main:admin/index.html: <p class="note chart-note">Cost-equivalent per model, as Claude Code reports it.</p>
+main:admin/index.html: <p class="note">Deletes it and builds it anew from Debian (about 20 minutes, 1 GB to download, 6 GB free); Claude Code isn’t offered meanwhi
+main:admin/index.html: <p class="note">Sign in with your Claude account in the browser, then copy the code it shows.</p>
+main:admin/index.html: <p id="login-wait" class="note">Starting Claude Code's sign-in…</p>
+main:admin/index.html: <p id="server-note" class="note">Stopping ends every session's Claude Code (their files stay).</p>
+main:admin/index.html: <span class="brand"><svg class="logo" aria-hidden="true"><use href="#i-crab"/></svg><span>Carapace</span><span id="versions" class="versions
+main:admin/index.html: <title>Carapace admin</title>
+main:admin/js/admin.js: $('#account-note').textContent = 'Sign in once with your Claude subscription (Pro or Max). The app keeps a token for a year; it never leaves
+main:admin/js/admin.js: $('#account-note').textContent = 'Signed in. Sessions pick up the new sign-in when their Claude Code next starts (idle ones were restarted).
+main:admin/js/admin.js: $('#versions').textContent = `${s.version}${s.debug ? ' (debug)' : ''}${cv ? ` · Claude Code ${cv}` : ''}${deb ? ` · ${deb}` : ''}`;
+main:admin/js/admin.js: + 'A turn running right now keeps the old sign-in until its Claude Code exits. '
+main:admin/js/admin.js: : 'Stopped: browsers on your network can’t reach Carapace.' + (bridge.inApp ? '' : ' Open the Carapace app to start it.');
+main:admin/js/admin.js: ? 'Stopping ends every session’s Claude Code (their files stay).'
+main:admin/js/admin.js: if (!(await confirmDialog('Each browser has to scan the new code to use Carapace again.', { title: 'Unpair every device?', ok: 'Unpair all',
+main:admin/js/admin.js: if (!(await confirmDialog('Every session’s Claude Code stops; browsers can’t reach Carapace until you start it again.', { title: 'Stop the s
+main:admin/js/admin.js: if (!(await confirmDialog('Sessions can’t talk to Claude until you sign in again.\n\n'
+main:admin/js/admin.js: if (e.status === 403 || e.status === 404) return 'This page only works inside the Carapace app.';
+main:admin/js/admin.js: tile('Cost', usd(t.costUsd), 'as Claude Code reports it'),
+main:admin/js/models-view.js: if (catalog.refreshing) return 'Asking Claude Code…';
+main:admin/js/models-view.js: return `Built-in list (Claude Code ${catalog.claudeVersion ?? '?'}); Claude Code hasn’t been asked yet.${err}`;
+main:admin/js/models-view.js: return `The current models Claude Code ${catalog.claudeVersion ?? ''} reports for this account, checked ${ago(catalog.fetched, now)}, and th
+main:admin/js/settings-meta.js: help: 'Claude Code summarizes a conversation when it nears this size.' },
+main:admin/js/system-ui.js: 'Reinstall the Linux system now? Claude Code stops until it’s done (about 20 minutes): running turns are stopped and new messages wait. Sess
+main:admin/js/system-view.js: detail: rootfsDone ? rootfsLabel(r) : reinstall ? 'Built anew from Debian’s servers: about 20 minutes. Claude Code is offered again when it’
+main:admin/js/system-view.js: detail: signedIn ? 'Signed in.' : rejected ? 'Your sign-in was revoked or has expired — sign in again.' : 'With your Claude subscription (Pr
+main:admin/js/system-view.js: stopping: 'Stopping Claude Code…',
+main:admin/js/system-view.js: testing: 'Testing Claude Code…',
+main:admin/js/system-view.js: { id: 'claude', title: 'Claude Code', state: claudeDone ? 'done' : rootfsDone ? 'todo' : 'blocked',
+main:admin/js/system-view.js: { id: 'signin', title: 'Sign in to Claude', state: signedIn ? 'done' : claudeDone ? 'todo' : 'blocked',
+main:admin/js/views.js: case 'starting': v.status = 'Starting Claude Code’s sign-in…'; break;
+main:admin/js/views.js: id: 'claude', title: 'Claude Code installed', why: cs.why, state: cs.state,
+main:admin/js/views.js: id: 'notifications', title: 'Notifications allowed', why: 'The ongoing “Carapace is serving” notification keeps Android from stopping the se
+main:admin/js/views.js: id: 'signin', title: 'Signed in to Claude',
+main:admin/js/views.js: items.push({ id: 'android', title: 'Android settings', why: 'Open this page in the Carapace app to check notifications, battery and child pr
+main:admin/js/views.js: let why = 'Android 12+ stops an app’s child processes past 32; Claude’s tools can start many.';
+main:admin/js/views.js: why: status?.signedIn && !signedOk ? 'Anthropic refused the saved sign-in (revoked or expired): sign in again.' : 'Sessions use your Claude 
+main:admin/notices.html: <p class="note">Not in the app: <span id="agent-source">Claude Code (downloaded from Anthropic, under Anthropic’s terms)</span> and the rest
+main:index.html: <h1 class="brand"><svg class="logo" aria-hidden="true"><use href="#i-crab"/></svg><span>Carapace</span></h1>
+main:index.html: <li>Open the <strong>Carapace</strong> app on the phone.</li>
+main:index.html: <li>The browser warns about Carapace’s certificate: go ahead if the SHA-256 fingerprint it shows (under the warning’s details) is the one un
+main:index.html: <p class="empty-title">What should Claude work on?</p>
+main:index.html: <p class="muted">Anyone with the pairing link can use Carapace, so keep it to your own devices.</p>
+main:index.html: <p>This browser isn’t paired with Carapace yet.</p>
+main:index.html: <span id="no-models" class="no-models" hidden>No model is enabled: the owner can turn one on in the Carapace app (Models).</span>
+main:index.html: <textarea id="prompt" class="prompt" rows="1" placeholder="Message Claude…" enterkeyhint="send"></textarea>
+main:index.html: <title>Carapace</title>
+main:js/api.js: throw new ApiError(0, 'Can’t reach the Carapace server.');
+main:js/api.js: throw new ApiError(0, 'Can’t reach the Carapace server.');
+main:js/api.js: xhr.onerror = () => reject(new ApiError(0, 'Upload failed: can’t reach the Carapace server.'));
+main:js/app.js: : active?.unprompted ? 'Claude is taking up a background sub-agent’s report'
+main:js/app.js: : live.compacting ? 'Compacting the conversation (Claude Code summarizes it to make room)'
+main:js/app.js: : live.started ? 'Claude is working' : live.process === 'resumed' ? 'Resuming Claude Code' : 'Starting Claude Code';
+main:js/app.js: ` for Carapace sessions, so this session can’t continue.${next ? ` A new session would use ${choiceLabel(state.models, next.model, next.effo
+main:js/app.js: chip.title = c.modelOff && !c.expired ? 'This model has been turned off for Carapace sessions'
+main:js/app.js: document.title = `${running ? '● ' : ''}${c?.title ? `${c.title} · ` : ''}Carapace`;
+main:js/app.js: el('button', { class: 'btn-link bg-stop', type: 'button', title: 'Stop the background sub-agents (Claude Code restarts at the next message)'
+main:js/app.js: if (moveOn) promptEl.placeholder = state.resumeArmed ? 'Message (continues in a new session)…' : 'Message Claude…';
+main:js/app.js: promptEl.placeholder = c?.expired ? 'Message (resumes in a new session)…' : running ? 'Queue a message…' : 'Message Claude…';
+main:js/app.js: toast('Still not paired. Open the pairing link from the Carapace app on this device.', true);
+main:js/reduce.js: : 'The conversation was compacted: Claude continues from a summary of it.' });
+main:js/reduce.js: ? `The conversation was compacted (${fmtTokens(m.pre_tokens)} → ${fmtTokens(m.post_tokens)} tokens): Claude continues from a summary of it.`
+main:js/reduce.js: export const AUTH_MESSAGE = 'The phone’s Claude sign-in was revoked or has expired; sign in again in the Carapace app.';
+main:js/reduce.js: note(msg.message || `Carapace stopped ${what} because the phone was about to run out of memory.`);
+main:js/reduce.js: t.items.push({ k: 'error', text: `The Claude plan has reached its ${which} limit (your other Claude apps count too); it resets ${when}.` });
+main:js/render.js: art.append(el('p', { class: 'unprompted-note', text: 'Claude continued on its own after a background task finished' }));
+main:js/resume.js: const head = 'This continues an earlier conversation from a Carapace session that was deleted after it sat idle. ' +
+main:js/resume.js: if (parts.length) out.push(`[Claude]\n${parts.join('\n')}`);
+main:js/usage.js: if (st.plan) lines.push(`The Claude plan’s ${st.plan === 'seven_day' ? 'weekly' : '5-hour'} limit is reached (your other Claude apps count t
+main:js/usage.js: line: w ? `Context: ${fmtK(ctx.tokens)} of ${fmtK(w)} tokens (Claude Code compacts the conversation as it nears ${fmtK(w)})`

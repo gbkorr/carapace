@@ -1,0 +1,51 @@
+Subject: [PATCH] /proc/<pid>/root as a guest path
+
+readlink_proc() substituted "/proc/<PID>/root" with get_root(), a host
+path, which canonicalize() and readlink(2) then treat as a guest path:
+opening /proc/<PID>/root failed (ENOENT) and readlink showed the host
+path.  PipeWire and xdg-desktop-portal open it to look for
+.flatpak-info and took every client for a sandboxed one.  Upstreamable.
+---
+--- a/src/path/proc.c
++++ b/src/path/proc.c
+@@ -129,8 +129,39 @@
+ 		 * of tracee->???.  */
+ 		SUBSTITUTE(exe, known_tracee->exe);
+ 		SUBSTITUTE(cwd, known_tracee->fs->cwd);
+-		SUBSTITUTE(root, get_root(known_tracee));
+ #undef SUBSTITUTE
++
++		/* "/proc/<PID>/root": get_root() is a host path, but the
++		 * result is canonicalized (and returned by readlink) as a
++		 * guest path of @tracee, so express it in @tracee's
++		 * namespace: "/" when both share the root, the remainder
++		 * when it lies below (a chroot), refused otherwise.  */
++		if (strcmp(component, "root") == 0) {
++			const char *own_root = get_root(tracee);
++			const char *its_root = get_root(known_tracee);
++			size_t own_length;
++
++			if (own_root == NULL || its_root == NULL)
++				return DEFAULT;
++
++			switch (compare_paths(own_root, its_root)) {
++			case PATHS_ARE_EQUAL:
++				strcpy(result, "/");
++				return CANONICALIZE;
++
++			case PATH1_IS_PREFIX:
++				own_length = strlen(own_root);
++				if (own_length == 1)
++					own_length = 0;
++				if (strlen(its_root + own_length) >= PATH_MAX)
++					return -EPERM;
++				strcpy(result, its_root + own_length);
++				return CANONICALIZE;
++
++			default:
++				return -EACCES;
++			}
++		}
+ 		return DEFAULT;
+ 
+ 	case PATH1_IS_PREFIX:

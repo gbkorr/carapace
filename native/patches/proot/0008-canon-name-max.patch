@@ -1,0 +1,36 @@
+Subject: [PATCH] canon: allow file names of NAME_MAX bytes
+
+next_component() refused a path component of NAME_MAX (255) bytes with
+ENAMETOOLONG, because its buffer had no room for the nul; Linux allows
+names of up to 255 bytes.  Upstreamable.
+---
+--- a/src/path/canon.c
++++ b/src/path/canon.c
+@@ -84,7 +84,7 @@
+  *
+  *     - 0 otherwise.
+  */
+-static inline Finality next_component(char component[NAME_MAX], const char **cursor)
++static inline Finality next_component(char component[NAME_MAX + 1], const char **cursor)
+ {
+ 	const char *start;
+ 	ptrdiff_t length;
+@@ -104,7 +104,8 @@
+ 		(*cursor)++;
+ 	length = *cursor - start;
+ 
+-	if (length >= NAME_MAX)
++	/* NAME_MAX bytes, plus the terminating nul in @component.  */
++	if (length > NAME_MAX)
+ 		return -ENAMETOOLONG;
+ 
+ 	/* Extract the component. */
+@@ -231,7 +232,7 @@
+ 	finality = NOT_FINAL;
+ 	while (!IS_FINAL(finality)) {
+ 		Comparison comparison;
+-		char component[NAME_MAX];
++		char component[NAME_MAX + 1];
+ 		char host_path[PATH_MAX];
+ 
+ 		finality = next_component(component, &cursor);

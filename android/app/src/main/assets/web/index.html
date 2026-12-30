@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#faf8f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171513" media="(prefers-color-scheme: dark)">
+<title>Carapace</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="brand.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<svg width="0" height="0" class="defs" aria-hidden="true" focusable="false">
+  <symbol id="i-crab" viewBox="0 0 24 24"><path fill="currentColor" shape-rendering="crispEdges" d="M1 12H3V13H2V14H3V15H4V13H5V15H7V13H8V15H9V14H10V13H9V12H11V15H10V16H11V17H10V18H9V19H8V18H4V19H3V18H2V17H1V16H2V15H1ZM1 18H2V19H1ZM7 4H9V5H8V6H9V7H10V5H11V7H13V5H14V7H15V6H16V5H15V4H17V7H16V8H17V9H16V10H15V11H14V10H10V11H9V10H8V9H7V8H8V7H7ZM7 10H8V11H7ZM10 18H11V19H10ZM13 12H15V13H14V14H15V15H16V13H17V15H19V13H20V15H21V14H22V13H21V12H23V15H22V16H23V17H22V18H21V19H20V18H16V19H15V18H14V17H13V16H14V15H13ZM13 18H14V19H13ZM16 10H17V11H16ZM22 18H23V19H22Z"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="M20.5 11.5 12.4 19.6a5 5 0 0 1-7-7l8.5-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" fill="currentColor" opacity=".85"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<div id="app" class="app" data-view="chat">
+  <header class="topbar">
+    <button id="menu-btn" class="icon-btn menu-btn" type="button" aria-label="Conversations" aria-controls="sidebar" aria-expanded="false"><svg><use href="#i-menu"/></svg></button>
+    <!-- Just the name: the conversation's title is in the list and the tab's title. -->
+    <h1 class="brand"><svg class="logo" aria-hidden="true"><use href="#i-crab"/></svg><span>Carapace</span></h1>
+    <span id="conv-model" class="conv-model" hidden></span>
+    <!-- Usage and context; on a phone the app moves them into the composer bar. -->
+    <span id="meters" class="meters">
+      <span id="conv-ctx" class="conv-ctx" hidden></span>
+      <!-- A plain figure, bar and reset time: no popover. -->
+      <span id="usage-meter" class="usage-meter" role="img" hidden></span>
+    </span>
+    <span id="conn" class="conn" role="status" aria-live="polite"></span>
+    <div class="tabs" role="tablist" aria-label="View">
+      <button id="tab-chat" role="tab" type="button" aria-selected="true" aria-controls="chat">Chat</button>
+      <button id="tab-files" role="tab" type="button" aria-selected="false" aria-controls="files">Files</button>
+    </div>
+  </header>
+
+  <aside id="sidebar" class="sidebar" aria-label="Conversations">
+    <button id="new-btn" class="btn btn-primary new-btn" type="button"><svg><use href="#i-plus"/></svg>New conversation</button>
+    <nav id="conv-list" class="conv-list" aria-label="Saved conversations"></nav>
+    <p id="storage-info" class="storage-info"></p>
+  </aside>
+  <div id="backdrop" class="backdrop" hidden></div>
+
+  <main id="chat" class="chat" role="tabpanel" aria-labelledby="tab-chat">
+    <div id="messages" class="messages">
+      <div id="empty" class="empty">
+        <svg class="empty-logo" aria-hidden="true"><use href="#i-crab"/></svg>
+        <p class="empty-title">What should Claude work on?</p>
+        <p class="empty-hint">Each conversation gets its own sandbox on the phone, with a <code>/work</code> folder you can browse in Files. Attach files with the clip, by dropping them here, or by pasting images.</p>
+      </div>
+      <div id="turns" class="turns"></div>
+    </div>
+    <div id="queue" class="queue" aria-label="Queued messages" hidden></div>
+    <div class="composer-wrap">
+      <div id="statusline" class="statusline" role="status" aria-live="polite"></div>
+      <div id="expired" class="expired-banner" hidden>
+        <p id="expired-text"><strong>This session was deleted</strong> after it sat idle; its files are gone. The conversation is saved in this browser.</p>
+        <button id="resume-btn" class="btn btn-primary" type="button">Resume in a new session</button>
+        <p id="resume-hint" class="resume-hint" hidden>Your next message starts a new session, with this conversation sent along as context.</p>
+      </div>
+      <form id="composer" class="composer" autocomplete="off">
+        <div id="attachments" class="attachments" aria-label="Attachments"></div>
+        <p id="composer-note" class="composer-note" role="alert" hidden></p>
+        <label for="prompt" class="visually-hidden">Message</label>
+        <textarea id="prompt" class="prompt" rows="1" placeholder="Message Claude…" enterkeyhint="send"></textarea>
+        <div class="composer-bar">
+          <button id="attach-btn" class="icon-btn" type="button" aria-label="Attach files" title="Attach files"><svg><use href="#i-clip"/></svg></button>
+          <input id="file-input" type="file" multiple hidden>
+          <span id="pickers" class="pickers" hidden>
+            <span class="pick model-pick">
+              <button id="model-btn" class="pick-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="model-menu" title="Model for this conversation"></button>
+              <div id="model-menu" class="model-menu" role="group" aria-label="Model for this conversation" hidden></div>
+            </span>
+            <label class="pick"><span class="visually-hidden">Effort</span><select id="effort-select" title="Effort level for this conversation"></select></label>
+          </span>
+          <span id="no-models" class="no-models" hidden>No model is enabled: the owner can turn one on in the Carapace app (Models).</span>
+          <span class="composer-spacer" aria-hidden="true"></span>
+          <button id="stop-btn" class="btn btn-stop" type="button" hidden title="Interrupt the current turn (Esc)"><svg><use href="#i-stop"/></svg>Stop</button>
+          <button id="send-btn" class="icon-btn send-btn" type="submit" aria-label="Send"><svg><use href="#i-send"/></svg></button>
+        </div>
+      </form>
+    </div>
+    <div id="drop-overlay" class="drop-overlay" hidden><p>Drop files to attach</p></div>
+  </main>
+
+  <section id="files" class="files" role="tabpanel" aria-labelledby="tab-files">
+    <div class="files-head">
+      <h2 class="files-title"><svg aria-hidden="true"><use href="#i-folder"/></svg>/work</h2>
+      <button id="files-refresh" class="icon-btn" type="button" aria-label="Refresh files" title="Refresh"><svg><use href="#i-refresh"/></svg></button>
+      <button id="files-zip" class="btn btn-small" type="button" disabled><svg><use href="#i-download"/></svg><span>Download</span></button>
+    </div>
+    <div id="tree" class="tree" role="tree" aria-label="Files in /work"></div>
+    <div id="viewer" class="viewer" aria-label="File viewer"></div>
+  </section>
+</div>
+
+<div id="pair" class="pair" hidden>
+  <div class="pair-card">
+    <svg class="pair-logo" aria-hidden="true"><use href="#i-crab"/></svg>
+    <h1>Pair this device</h1>
+    <p>This browser isn’t paired with Carapace yet.</p>
+    <ol>
+      <li>Open the <strong>Carapace</strong> app on the phone.</li>
+      <li>Scan its pairing QR code with this device, or open its pairing link here (it looks like <code>https://…:8642/pair?token=…</code>).</li>
+      <li>The browser warns about Carapace’s certificate: go ahead if the SHA-256 fingerprint it shows (under the warning’s details) is the one under the QR code.</li>
+      <li>The link remembers this browser, then brings you back to this page.</li>
+    </ol>
+    <p class="muted">Anyone with the pairing link can use Carapace, so keep it to your own devices.</p>
+    <button id="pair-retry" class="btn btn-primary" type="button">I’ve paired: try again</button>
+  </div>
+</div>
+
+<div id="toasts" class="toasts" role="alert" aria-live="assertive"></div>
+</body>
+</html>

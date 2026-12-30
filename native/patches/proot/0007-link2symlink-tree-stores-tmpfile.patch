@@ -1,0 +1,372 @@
+Subject: [PATCH] link2symlink: per-tree link stores, O_TMPFILE links
+
+New faked hard links keep their files (the intermediate and the data)
+in the directory ratbox_l2s_store() names (native/ext/xdev.c, weak: no
+change without it), one per tree of the guest, instead of next to the
+first name: renaming or removing a directory that holds link names no
+longer breaks the links or leaves their data behind, and "cp -a" no
+longer copies link2symlink's files.  git writes every object as a hard
+link, so renamed repositories and pushes lost objects.  In a store the
+suffix starts at the file's inode number (no probing from 1 among files
+of the same name) and the name part is cut to 64 bytes, and the data
+file keeps its name ("<intermediate>.0000") with the link count in a
+symbolic link next to it ("<intermediate>.n", replaced by rename):
+renaming the file at each count change made its other names vanish for
+a moment, and a syscall another thread had been given one failed with
+ENOENT (npm's cache: link, then unlink and chmod at the same time).
+
+linkat(AT_FDCWD, "/proc/self/fd/N", ..., AT_SYMLINK_FOLLOW) of an
+O_TMPFILE file made a dangling link to "#<inode> (deleted)": the
+canonicalization had already followed the magic link, so the copy this
+extension makes for it never happened, and "/proc/self" was read as
+PRoot's own.  The path the tracee gave is now used, with "self" and
+"thread-self" as the tracee.  That copy no longer replaces an
+existing target (linkat gives EEXIST).
+
+stat(2) of a faked link reported the host owner of its file even when
+fake_id0 had already rewritten the owner (it depends on the order of
+the extensions, which differs between a parent and its children), so
+one file showed two owners and git's local clone refused the link
+("hardlink different from source").  The owner the syscall returned
+is kept.  Ratbox-specific (the hook); the rest is upstreamable.
+---
+--- a/src/extension/link2symlink/link2symlink.c
++++ b/src/extension/link2symlink/link2symlink.c
+@@ -48,6 +48,19 @@
+ static int decrement_intermediate_count(Tracee *tracee, const char original[PATH_MAX],
+ 					const char intermediate[PATH_MAX]);
+ 
++/* Ratbox (native/ext/xdev.c): copy into @store the host path of the
++ * directory that keeps the files of a new faked hard link of @original
++ * (a host path) -- one per tree of the guest, the rootfs and each
++ * binding --, creating it if needed, and return true; or return false,
++ * and they are kept next to @original as before.  Weak: NULL when that
++ * extension isn't linked.  */
++extern bool ratbox_l2s_store(Tracee *tracee, const char *original, char store[PATH_MAX])
++	__attribute__((weak));
++
++/* The longest part of the name of a file kept in a store: the name is
++ * only there for people, the suffix makes it unique.  */
++#define STORE_NAME_MAX 64
++
+ /**
+  * Configuration of this extension, attached to each tracee.  It only
+  * describes the syscall being processed, hence it is never shared with
+@@ -345,6 +358,78 @@
+ #define MAX_LINK_COUNT 999999999
+ 
+ /**
++ * Files kept in a store (ratbox_l2s_store()) have a name that never
++ * changes, "<intermediate>.0000", and their link count in the content of
++ * the symbolic link "<intermediate>.n".  Renaming the file at each change
++ * of the count, as next to the names, made every other name of it vanish
++ * for a moment: a syscall another thread had already been given the old
++ * name of failed with ENOENT (npm's cache: link(), then unlink() of the
++ * source and chmod() of the new name at the same time).  A symbolic link
++ * is replaced atomically, by rename(2), and its readers never see none.
++ */
++#define STABLE_SUFFIX ".0000"
++#define COUNT_SUFFIX ".n"
++
++static int l2s_symlink(const char *target, const char *path);
++static int l2s_rename(const char *old_path, const char *new_path);
++static int l2s_unlink(const char *path);
++
++/* The count of the stable file whose intermediate is the first
++ * @length characters of @host_path; 1 if it can't be read (a link is
++ * being made).  */
++static int get_stable_count(const char *host_path, size_t length)
++{
++	char sidecar[PATH_MAX];
++	char value[32];
++	ssize_t size;
++	int count;
++
++	if (length + strlen(COUNT_SUFFIX) >= PATH_MAX)
++		return 1;
++	memcpy(sidecar, host_path, length);
++	strcpy(sidecar + length, COUNT_SUFFIX);
++
++	size = readlink(sidecar, value, sizeof(value) - 1);
++	if (size <= 0)
++		return 1;
++	value[size] = '\0';
++	count = atoi(value);
++	return count > 0 ? count : 1;
++}
++
++/* Record @count for the stable file of @intermediate.  This function
++ * returns -errno if an error occured, otherwise 0.  */
++static int set_stable_count(const char intermediate[PATH_MAX], int count)
++{
++	char sidecar[PATH_MAX];
++	char temporary[PATH_MAX];
++	char value[32];
++
++	if (snprintf(sidecar, PATH_MAX, "%s" COUNT_SUFFIX, intermediate) >= PATH_MAX
++	    || snprintf(temporary, PATH_MAX, "%s" COUNT_SUFFIX ".tmp", intermediate) >= PATH_MAX)
++		return -ENAMETOOLONG;
++	snprintf(value, sizeof(value), "%d", count);
++
++	(void) l2s_unlink(temporary);
++	if (l2s_symlink(value, temporary) < 0)
++		return -errno;
++	if (l2s_rename(temporary, sidecar) < 0) {
++		int status = -errno;
++		(void) l2s_unlink(temporary);
++		return status;
++	}
++	return 0;
++}
++
++/* Whether @final is a stable file, c.f. set_stable_count().  */
++static bool is_stable_final(const char *final)
++{
++	size_t length = strlen(final);
++	return length > strlen(STABLE_SUFFIX)
++		&& strcmp(final + length - strlen(STABLE_SUFFIX), STABLE_SUFFIX) == 0;
++}
++
++/**
+  * Return the link count recorded in the name of @host_path, a file this
+  * extension has moved into the l2s directory, that is,
+  * "<PREFIX><name><NNNN>.<count>" where <NNNN> is the suffix of its
+@@ -391,6 +476,11 @@
+ 		count = count * 10 + (dot[i] - '0');
+ 	}
+ 
++	/* A file of a store: its name never changes, the count is kept
++	 * aside, c.f. set_stable_count().  */
++	if (count == 0)
++		return get_stable_count(host_path, (size_t) (dot - host_path));
++
+ 	return count;
+ }
+ 
+@@ -787,7 +877,10 @@
+ 	int status;
+ 	int link_count;
+ 	int first_link = 1;
+-	int intermediate_suffix = 1;
++	unsigned long long intermediate_suffix = 1;
++	unsigned long long suffix_base = 1;
++	bool in_store = false;
++	int tries;
+ 
+ 	/* Note: this path was already canonicalized.  */
+ 	size = read_string(tracee, original, peek_reg(tracee, CURRENT, sysarg), PATH_MAX);
+@@ -843,7 +936,24 @@
+ 		else
+ 			name++;
+ 
+-		if (get_l2s_directory()) {
++		if (!get_l2s_directory()
++		    && ratbox_l2s_store != NULL
++		    && ratbox_l2s_store(tracee, original, intermediate)) {
++			/* "<store>/<PREFIX><name><inode>": every faked hard
++			 * link of the tree has its files there, so renaming
++			 * a directory that holds link names, or removing it,
++			 * never touches them.  The suffix starts at the
++			 * inode number of the file, which no other live file
++			 * of the store has, so files of the same name don't
++			 * have to be probed one after the other.  */
++			if (strlen(intermediate) + 1 + strlen(PREFIX) + STORE_NAME_MAX + 32 >= PATH_MAX)
++				return -ENAMETOOLONG;
++			strcat(intermediate, "/");
++			strcat(intermediate, PREFIX);
++			strncat(intermediate, name, STORE_NAME_MAX);
++			suffix_base = (unsigned long long) statl.st_ino;
++			in_store = true;
++		} else if (get_l2s_directory()) {
+ 			/* "<l2s>/<PREFIX><name>" plus the four digits of the
+ 			 * suffix and the ".0002" of the final file.  The
+ 			 * bound used to be computed from the *directory* of
+@@ -872,8 +982,10 @@
+ 			strncpy(intermediate, original, strlen(original) - strlen(name));
+ 			intermediate[strlen(original) - strlen(name)] = '\0';
+ 		}
+-		strcat(intermediate, PREFIX);
+-		strcat(intermediate, name);
++		if (!in_store) {
++			strcat(intermediate, PREFIX);
++			strcat(intermediate, name);
++		}
+ 	}
+ 
+ 	if (first_link) {
+@@ -888,14 +1000,16 @@
+ 		 * there's no free slot left.  The suffix has 4 digits, so
+ 		 * up to 9999 files of the same name can be linked at once:
+ 		 * per directory, or in the whole l2s directory.  */
+-		for (intermediate_suffix = 1; ; intermediate_suffix++) {
+-			if (intermediate_suffix > 9999)
++		for (tries = 0; ; tries++) {
++			if (tries >= 9999)
+ 				return -EMLINK;
+ 
+-			status = snprintf(final, PATH_MAX, "%s%04d.0002", intermediate, intermediate_suffix);
++			intermediate_suffix = suffix_base + tries;
++			status = snprintf(final, PATH_MAX, in_store ? "%s%04llu" STABLE_SUFFIX : "%s%04llu.0002",
++					intermediate, intermediate_suffix);
+ 			if (status < 0 || status >= PATH_MAX)
+ 				return -ENAMETOOLONG;
+-			sprintf(new_intermediate, "%s%04d", intermediate, intermediate_suffix);
++			sprintf(new_intermediate, "%s%04llu", intermediate, intermediate_suffix);
+ 
+ 			if (l2s_lstat(final, &statl) == 0)
+ 				continue;
+@@ -908,6 +1022,16 @@
+ 		}
+ 		strcpy(intermediate, new_intermediate);
+ 
++		/* The count of a stable file first: whoever sees the file
++		 * sees its count.  */
++		if (in_store) {
++			status = set_stable_count(intermediate, 2);
++			if (status < 0) {
++				(void) l2s_unlink(intermediate);
++				return status;
++			}
++		}
++
+ 		/*Move the original content to the new path. */
+ 		status = l2s_rename(original, final);
+ 		if (status < 0) {
+@@ -928,6 +1052,11 @@
+ 				(void) notify_extensions(tracee, LINK2SYMLINK_RENAME,
+ 							(intptr_t) final, (intptr_t) original);
+ 				(void) l2s_unlink(intermediate);
++				if (in_store) {
++					char sidecar[PATH_MAX];
++					if (snprintf(sidecar, PATH_MAX, "%s" COUNT_SUFFIX, intermediate) < PATH_MAX)
++						(void) l2s_unlink(sidecar);
++				}
+ 			}
+ 			return status;
+ 		}
+@@ -941,6 +1070,14 @@
+ 		if (link_count >= MAX_LINK_COUNT)
+ 			return -EMLINK;
+ 
++		/* A stable file keeps its name, and its intermediate.  */
++		if (is_stable_final(final)) {
++			status = set_stable_count(intermediate, link_count + 1);
++			if (status < 0)
++				return status;
++			goto link_new_name;
++		}
++
+ 		status = name_link_count(final, link_count + 1, new_final);
+ 		if (status < 0)
+ 			return status;
+@@ -961,6 +1098,7 @@
+ 			return -errno;
+ 	}
+ 
++link_new_name:
+ 	/* Perform symlink() operation within PRoot.  */
+ 	status = read_path(tracee, final, peek_reg(tracee, CURRENT, link_target_sysarg));
+ 	if (status >= 0 && symlink(intermediate, final) < 0)
+@@ -1001,6 +1139,23 @@
+ 	link_count = get_link_count(final);
+ 	link_count--;
+ 
++	if (is_stable_final(final)) {
++		char sidecar[PATH_MAX];
++
++		if (link_count > 0)
++			return set_stable_count(intermediate, link_count);
++
++		/* The last name: the file, then its intermediate and its
++		 * count go.  */
++		if (l2s_unlink(final) < 0)
++			return -errno;
++		status = notify_extensions(tracee, LINK2SYMLINK_UNLINK, (intptr_t) final, 0);
++		(void) l2s_unlink(intermediate);
++		if (snprintf(sidecar, PATH_MAX, "%s" COUNT_SUFFIX, intermediate) < PATH_MAX)
++			(void) l2s_unlink(sidecar);
++		return status;
++	}
++
+ 	/* Check if it is or is not the last link to delete */
+ 	if (link_count > 0) {
+ 		status = name_link_count(final, link_count, new_final);
+@@ -1513,6 +1668,19 @@
+ 			finalStat.st_mode = statl.st_mode;
+ 			finalStat.st_uid = statl.st_uid;
+ 			finalStat.st_gid = statl.st_gid;
++		#else
++			/* Keep the owner the tracee was told: the link and its
++			 * file belong to the same host user, and fake_id0 may
++			 * already have rewritten it -- depending on the order
++			 * of the extensions, which differs between a parent
++			 * and its children.  Otherwise the same file showed
++			 * two owners, and git's local clone ("hardlink
++			 * different from source") refused it.  */
++			if (!is_32on64_mode(tracee)
++			    && read_data(tracee, &statl, peek_reg(tracee, ORIGINAL, sysarg_stat), sizeof(statl)) == 0) {
++				finalStat.st_uid = statl.st_uid;
++				finalStat.st_gid = statl.st_gid;
++			}
+ 		#endif
+ 		status = write_data(tracee, peek_reg(tracee, ORIGINAL,  sysarg_stat), &finalStat,
+ 			is_32on64_mode(tracee) ? SIZEOF_RELEVANT_STRUCT_STAT : sizeof(finalStat));
+@@ -1660,14 +1828,35 @@
+  *      (Syscall should be marked as failed without further actions)
+  */
+ static int handle_linkat_from_proc_fd(Tracee *tracee) {
+-	/* Read source path, return if it doesn't belong to /proc  */
++	/* The source, as PRoot sees it: "self" and "thread-self" in the
++	 * path the tracee gave are the tracee, not PRoot.  The translated
++	 * path can't be used for these: the canonicalization has either
++	 * followed the magic link (AT_SYMLINK_FOLLOW) to the name of the
++	 * unlinked file, "<dir>/#<inode> (deleted)", where there is nothing
++	 * to link, or resolved "thread-self" to another process.  */
+ 	char proc_path[128];
+-	ssize_t size = read_string(tracee, proc_path, peek_reg(tracee, CURRENT, SYSARG_2), sizeof(proc_path));
+-	if (size <= 0 || size >= (ssize_t) sizeof(proc_path)) {
+-		return 0;
++	char guest_path[128];
++	int proc_fd;
++	ssize_t guest_size = read_string(tracee, guest_path, peek_reg(tracee, ORIGINAL, SYSARG_2), sizeof(guest_path));
++	bool guest_known = (guest_size > 0 && guest_size < (ssize_t) sizeof(guest_path));
++	ssize_t size;
++	if (guest_known
++	    && (sscanf(guest_path, "/proc/self/fd/%d", &proc_fd) == 1
++		|| sscanf(guest_path, "/proc/thread-self/fd/%d", &proc_fd) == 1)) {
++		snprintf(proc_path, sizeof(proc_path), "/proc/%d/fd/%d", tracee->pid, proc_fd);
+ 	}
+-	if (compare_paths(proc_path, "/proc") != PATH2_IS_PREFIX) {
+-		return 0;
++	else {
++		/* Read source path, return if it doesn't belong to /proc  */
++		size = read_string(tracee, proc_path, peek_reg(tracee, CURRENT, SYSARG_2), sizeof(proc_path));
++		if (size <= 0 || size >= (ssize_t) sizeof(proc_path)) {
++			return 0;
++		}
++		if (compare_paths(proc_path, "/proc") != PATH2_IS_PREFIX) {
++			if (!guest_known || strncmp(guest_path, "/proc/", 6) != 0
++			    || !isdigit((unsigned char) guest_path[6]))
++				return 0;
++			strcpy(proc_path, guest_path);
++		}
+ 	}
+ 
+ 	/* Ensure provided path is symlink to " (deleted)" file  */
+@@ -1702,12 +1891,11 @@
+ 	}
+ 
+ 	/* Point of no return, below we no longer are allowed to "return 0",
+-	 * any errors will be propagated to caller
++	 * any errors will be propagated to caller.
+ 	 *
+-	 * Delete target file (we'll be replacing it).
+-	 * Ignore result of unlink, file could or could not exist,
+-	 * we'll report failure of open though  */
+-	unlink(target_path);
++	 * linkat(2) never replaces a file: an existing target is EEXIST,
++	 * which O_EXCL reports.  It used to be deleted first, so the link
++	 * silently replaced it.  */
+ 
+ 	/* Open target file for writing  */
+ 	int target_fd = open(target_path, O_WRONLY|O_CREAT|O_EXCL, stats.st_mode & 0777);

@@ -1,0 +1,852 @@
+Ratbox: SysV IPC under --sysvipc as the kernel does it (native/README.md → SysV IPC).
+
+Semaphores (proot's own emulation):
+- semctl(SETVAL) takes the union semun's int, as the kernel does. C and C++
+  callers set only .val of the 8-byte union, so the register's upper half is
+  whatever was on their stack: Qt 6's System V QSystemSemaphore (and with it
+  QSharedMemory's lock) failed with ERANGE ("out of resources"). The range is
+  the kernel's 0..32767 (was 0..0x7000).
+- SEM_UNDO: a process's adjustments are kept and applied when it exits (a
+  lock held by a process that died is given back); SETVAL/SETALL clear them.
+- SETALL, GETPID, GETNCNT, GETZCNT, IPC_STAT, IPC_SET; IPC_INFO/SEM_INFO
+  without an id (refused before); SETVAL/SETALL wake waiters that can go.
+- semget(nsems 0) only for an existing set.
+
+Shared memory:
+- IPC_RMID of a segment still attached frees its key at once (shmget() of
+  the key finds nothing, or makes a new segment), with proot's emulation and
+  with libandroid-shmem (SHMHELPER_LIBANDROID_UNKEY, libandroid-shmem patch
+  0002).
+- IPC_STAT reports the owner and creator (the fake ids under -0).
+- proot waits at most 10 s for its --shm-helper: a helper that doesn't
+  answer (PostgreSQL's initdb deadlocked libandroid-shmem, and with it proot,
+  the tracer of the whole guest) is killed and replaced, and the request
+  fails. The helper sends its pid after its socket's path for that. SIGPIPE
+  is ignored once a helper is started (a dead helper killed proot).
+
+diff -ru a/src/extension/sysvipc/sysvipc.c b/src/extension/sysvipc/sysvipc.c
+--- a/src/extension/sysvipc/sysvipc.c	2026-11-01 04:14:48.000000000 -0800
++++ b/src/extension/sysvipc/sysvipc.c	2026-11-28 10:06:39.303234315 -0800
+@@ -11,9 +11,12 @@
+ #include <sched.h> /* CLONE_THREAD */
+ #include <string.h> /* strcmp */
+ #include <signal.h> /* SIGSTOP */
++#include <stdio.h> /* fopen */
++#include <stdlib.h> /* atoi */
+ 
+ 
+ #include "sysvipc_internal.h"
++#include "extension/fake_id0/config.h"
+ 
+ 
+ static FilteredSysnum filtered_sysnums[] = {
+@@ -33,6 +36,15 @@
+ };
+ 
+ 
++static bool is_sysvipc_sysnum(word_t sysnum)
++{
++	for (size_t i = 0; filtered_sysnums[i].value != PR_void; i++) {
++		if (filtered_sysnums[i].value == sysnum)
++			return true;
++	}
++	return false;
++}
++
+ static int sysvipc_syscall_common(Tracee *tracee, struct SysVIpcConfig *config, bool from_sigsys) {
+ 	int status = 0;
+ 	word_t timeout = 0;
+@@ -40,6 +52,23 @@
+ 	assert(config->wait_state == WSTATE_NOT_WAITING);
+ 
+ 	word_t sysnum = get_sysnum(tracee, CURRENT);
++	/* Ratbox: the first tracee's process id (GETPID, shm_cpid), as its
++	 * thread group's id: the caller may be one of its threads.  */
++	if (config->process->pgid == 0 && is_sysvipc_sysnum(sysnum)) {
++		char path[64], line[128];
++		snprintf(path, sizeof(path), "/proc/%d/status", tracee->pid);
++		config->process->pgid = tracee->pid;
++		FILE *status_file = fopen(path, "r");
++		if (status_file != NULL) {
++			while (fgets(line, sizeof(line), status_file) != NULL) {
++				if (strncmp(line, "Tgid:", 5) == 0) {
++					config->process->pgid = atoi(line + 5);
++					break;
++				}
++			}
++			fclose(status_file);
++		}
++	}
+ 	switch (sysnum) {
+ 	case PR_msgget:
+ 		status = sysvipc_msgget(tracee, config);
+@@ -170,7 +199,11 @@
+ #endif
+ 		talloc_set_destructor(config->ipc_namespace, sysvipc_shm_namespace_destructor);
+ 		config->process = talloc_zero(config, struct SysVIpcProcess);
+-		config->process->pgid = tracee->pid;
++		/* Ratbox: the first tracee doesn't exist yet: its pid is
++		 * looked up at its first IPC call (sysvipc_syscall_common).  */
++		config->process->pgid = 0;
++		(void) tracee;
++		sysvipc_process_init(config->process, config->ipc_namespace);
+ 		extension->config = config;
+ 		extension->filtered_sysnums = filtered_sysnums;
+ 		return 0;
+@@ -192,6 +225,7 @@
+ 			Tracee *tracee = TRACEE(extension);
+ 			child_config->process = talloc_zero(child_config, struct SysVIpcProcess);
+ 			child_config->process->pgid = tracee->pid;
++			sysvipc_process_init(child_config->process, parent_config->ipc_namespace);
+ 			sysvipc_shm_inherit_process(parent_config->process, child_config->process);
+ 		}
+ 
+@@ -345,6 +379,19 @@
+ 	}
+ }
+ 
++void sysvipc_creds(Tracee *tracee, uint32_t *uid, uint32_t *gid)
++{
++	Extension *extension = get_extension(tracee, fake_id0_callback);
++	if (extension != NULL && extension->config != NULL) {
++		const Config *ids = talloc_get_type_abort(extension->config, Config);
++		*uid = ids->euid;
++		*gid = ids->egid;
++	} else {
++		*uid = geteuid();
++		*gid = getegid();
++	}
++}
++
+ struct SysVIpcConfig *sysvipc_get_config(Tracee *tracee)
+ {
+ 	Extension *extension = get_extension(tracee, sysvipc_callback);
+diff -ru a/src/extension/sysvipc/sysvipc_internal.h b/src/extension/sysvipc/sysvipc_internal.h
+--- a/src/extension/sysvipc/sysvipc_internal.h	2026-11-01 04:14:48.000000000 -0800
++++ b/src/extension/sysvipc/sysvipc_internal.h	2026-11-28 10:01:19.360041655 -0800
+@@ -39,6 +39,19 @@
+ 	bool valid;
+ 	uint16_t *sems;
+ 	int nsems;
++	/* Ratbox: what semctl(GETPID, IPC_STAT) report.  */
++	int32_t *pids;
++	uint32_t uid, gid, cuid, cgid;
++	uint32_t mode;
++	int64_t otime, ctime;
++};
++
++/* Ratbox: one SEM_UNDO adjustment of a process (semadj).  */
++struct SysVIpcSemUndo {
++	size_t index;
++	int16_t generation;
++	uint16_t sem_num;
++	int32_t adj;
+ };
+ 
+ /*****************
+@@ -142,6 +155,10 @@
+ struct SysVIpcProcess {
+ 	int pgid;
+ 	struct SysVIpcSharedMemMaps mapped_shms;
++	/* Ratbox: SEM_UNDO adjustments, applied when the process exits (a talloc
++	 * array, NULL if none), and the namespace they're in (referenced).  */
++	struct SysVIpcSemUndo *sem_undos;
++	struct SysVIpcNamespace *ipc_namespace;
+ };
+ 
+ /** Per-tracee (thread) structure with state of this extension */
+@@ -245,6 +262,9 @@
+ 	)
+ 
+ void sysvipc_wake_tracee(Tracee *tracee, struct SysVIpcConfig *config, int status);
++/* Ratbox: the caller's (fake, under -0) effective uid and gid.  */
++void sysvipc_creds(Tracee *tracee, uint32_t *uid, uint32_t *gid);
++void sysvipc_process_init(struct SysVIpcProcess *process, struct SysVIpcNamespace *ipc_namespace);
+ struct SysVIpcConfig *sysvipc_get_config(Tracee *tracee);
+ 
+ int sysvipc_msgget(Tracee *tracee, struct SysVIpcConfig *config);
+diff -ru a/src/extension/sysvipc/sysvipc_sem.c b/src/extension/sysvipc/sysvipc_sem.c
+--- a/src/extension/sysvipc/sysvipc_sem.c	2026-11-01 04:14:48.000000000 -0800
++++ b/src/extension/sysvipc/sysvipc_sem.c	2026-11-28 10:03:41.741453209 -0800
+@@ -2,22 +2,48 @@
+ 
+ #include "tracee/reg.h"
+ #include "tracee/mem.h"
++#include "tracee/abi.h"
+ 
+ #include <sys/errno.h> /* E* */
+ #include <string.h> /* memset */
+ #include <assert.h> /* assert */
++#include <time.h> /* time */
+ 
+ #define SYSVIPC_MAX_SEMS 512
+ #define SYSVIPC_MAX_NSEMS 512
+ #define SYSVIPC_MAX_NSOPS 512
+-#define SYSVIPC_MAX_SEMVAL 0x7000
++/* Ratbox: the kernel's SEMVMX (was 0x7000, below what programs set).  */
++#define SYSVIPC_MAX_SEMVAL 32767
++
++/* Ratbox: the kernel's struct ipc64_perm and semid64_ds (64-bit ABIs).  */
++struct SysVIpcPerm {
++	int32_t key;
++	uint32_t uid, gid, cuid, cgid;
++	uint32_t mode;
++	uint16_t seq, pad2;
++	uint32_t pad3;
++	uint64_t unused1, unused2;
++};
++struct SysVIpcSemidDs {
++	struct SysVIpcPerm sem_perm;
++	int64_t sem_otime;
++#if defined(ARCH_X86_64)
++	uint64_t sem_otime_high;
++#endif
++	int64_t sem_ctime;
++#if defined(ARCH_X86_64)
++	uint64_t sem_ctime_high;
++#endif
++	uint64_t sem_nsems;
++	uint64_t unused3, unused4;
++};
+ 
+ int sysvipc_semget(Tracee *tracee, struct SysVIpcConfig *config) {
+ 	word_t semaphore_id = peek_reg(tracee, CURRENT, SYSARG_1);
+ 	int nsems = peek_reg(tracee, CURRENT, SYSARG_2);
+ 	int semflg = peek_reg(tracee, CURRENT, SYSARG_3);
+ 
+-	if (nsems <= 0 || nsems > SYSVIPC_MAX_NSEMS) {
++	if (nsems < 0 || nsems > SYSVIPC_MAX_NSEMS) {
+ 		return -EINVAL;
+ 	}
+ 
+@@ -43,6 +69,10 @@
+ 		if (!(semflg & IPC_CREAT)) {
+ 			return -ENOENT;
+ 		}
++		/* Ratbox: nsems 0 is only for an existing set (the kernel's rule).  */
++		if (nsems == 0) {
++			return -EINVAL;
++		}
+ 		if (found_unused_slot) {
+ 			semaphore_index = unused_slot;
+ 		} else {
+@@ -59,6 +89,13 @@
+ 		semaphore->sems = talloc_array(config->ipc_namespace, uint16_t, nsems);
+ 		memset(semaphore->sems, 0, nsems * sizeof(uint16_t));
+ 		semaphore->nsems = nsems;
++		semaphore->pids = talloc_zero_array(semaphore->sems, int32_t, nsems);
++		sysvipc_creds(tracee, &semaphore->uid, &semaphore->gid);
++		semaphore->cuid = semaphore->uid;
++		semaphore->cgid = semaphore->gid;
++		semaphore->mode = semflg & 0777;
++		semaphore->otime = 0;
++		semaphore->ctime = time(NULL);
+ 	} else {
+ 		if ((semflg & IPC_CREAT) && (semflg & IPC_EXCL)) {
+ 			return -EEXIST;
+@@ -71,17 +108,60 @@
+ 	return (semaphore_index + 1) | (semaphore->generation << 12);
+ }
+ 
++/* Ratbox: SEM_UNDO bookkeeping (the kernel's semadj): each process keeps the
++ * opposite of its SEM_UNDO operations, applied when it exits.  */
++static void sysvipc_sem_add_undo(struct SysVIpcProcess *process, size_t index, int16_t generation, uint16_t sem_num, int adj)
++{
++	size_t n = talloc_array_length(process->sem_undos);
++	for (size_t i = 0; i < n; i++) {
++		struct SysVIpcSemUndo *u = &process->sem_undos[i];
++		if (u->index == index && u->sem_num == sem_num) {
++			if (u->generation != generation) {	/* left from a removed set */
++				u->generation = generation;
++				u->adj = 0;
++			}
++			u->adj += adj;
++			return;
++		}
++	}
++	struct SysVIpcSemUndo *undos = talloc_realloc(process, process->sem_undos, struct SysVIpcSemUndo, n + 1);
++	if (undos == NULL)
++		return;
++	process->sem_undos = undos;
++	undos[n].index = index;
++	undos[n].generation = generation;
++	undos[n].sem_num = sem_num;
++	undos[n].adj = adj;
++}
++
++/* SETVAL/SETALL clear every process's adjustments of those semaphores.  */
++static void sysvipc_sem_clear_undo(struct SysVIpcConfig *config, size_t index, int sem_num)
++{
++	Tracee *tracee;
++	struct SysVIpcConfig *other_config;
++	SYSVIPC_FOREACH_TRACEE(tracee, other_config, config->ipc_namespace) {
++		struct SysVIpcProcess *process = other_config->process;
++		size_t n = talloc_array_length(process->sem_undos);
++		for (size_t i = 0; i < n; i++) {
++			struct SysVIpcSemUndo *u = &process->sem_undos[i];
++			if (u->index == index && (sem_num < 0 || u->sem_num == sem_num))
++				u->adj = 0;
++		}
++	}
++}
++
+ /**
+  * Check/execute semops of given tracee
+  *
+  * Returns 1 if tracee should still wait, otherwise
+  * returns result semop syscall shall return
+  *
+- * If out_wait_type is non-NULL when semaphore waits
+- * 'n' or 'z' is written to indicate this semaphore
+- * is counted for GETNCNT/GETZCNT.
++ * If out_wait_type is non-NULL, nothing is applied, and when
++ * semaphore waits 'n' or 'z' is written to indicate this
++ * semaphore is counted for GETNCNT/GETZCNT, and the number
++ * of the semaphore waited for to out_wait_sem.
+  */
+-static int sysvipc_sem_check(struct SysVIpcConfig *config, struct SysVIpcSemaphore *semaphore, char *out_wait_type) {
++static int sysvipc_sem_check(struct SysVIpcConfig *config, struct SysVIpcSemaphore *semaphore, char *out_wait_type, size_t *out_wait_sem) {
+ 	assert(config->wait_reason == WR_WAIT_SEMOP);
+ 
+ 	size_t nsops = talloc_array_length(config->semop_sops);
+@@ -97,6 +177,7 @@
+ 					return -EAGAIN;
+ 				}
+ 				if (out_wait_type != NULL) *out_wait_type = 'z';
++				if (out_wait_sem != NULL) *out_wait_sem = sem_num;
+ 				return 1;
+ 			}
+ 		} else {
+@@ -106,6 +187,7 @@
+ 					return -EAGAIN;
+ 				}
+ 				if (out_wait_type != NULL) *out_wait_type = 'n';
++				if (out_wait_sem != NULL) *out_wait_sem = sem_num;
+ 				return 1;
+ 			}
+ 			if (new_value > SYSVIPC_MAX_SEMVAL) {
+@@ -114,11 +196,79 @@
+ 			new_sems[sem_num] = new_value;
+ 		}
+ 	}
++	if (out_wait_type != NULL) {
++		return 0;
++	}
+ 	memcpy(semaphore->sems, new_sems, semaphore->nsems * sizeof(uint16_t));
+ 
++	/* Ratbox: the semaphores' last pids, the time, SEM_UNDO.  */
++	semaphore->otime = time(NULL);
++	for (size_t i = 0; i < nsops; i++) {
++		size_t sem_num = config->semop_sops[i].sem_num;
++		semaphore->pids[sem_num] = config->process->pgid;
++		if ((config->semop_sops[i].sem_flg & SYSVIPC_SEM_UNDO) && config->semop_sops[i].sem_op != 0) {
++			sysvipc_sem_add_undo(config->process, config->waiting_object_index, semaphore->generation,
++					sem_num, -config->semop_sops[i].sem_op);
++		}
++	}
++
+ 	return 0;
+ }
+ 
++/* Wake the tracees waiting on this set whose operations can go now.  */
++static void sysvipc_sem_wake_waiters(struct SysVIpcNamespace *ipc_namespace, size_t semaphore_index, struct SysVIpcConfig *except)
++{
++	struct SysVIpcSemaphore *semaphore = &ipc_namespace->semaphores[semaphore_index];
++	Tracee *other_tracee;
++	struct SysVIpcConfig *other_config;
++	SYSVIPC_FOREACH_TRACEE(other_tracee, other_config, ipc_namespace) {
++		if (
++				other_config != except &&
++				other_config->wait_reason == WR_WAIT_SEMOP &&
++				other_config->waiting_object_index == semaphore_index) {
++			int other_semop_status = sysvipc_sem_check(other_config, semaphore, NULL, NULL);
++			if (other_semop_status != 1) {
++				TALLOC_FREE(other_config->semop_sops);
++				sysvipc_wake_tracee(other_tracee, other_config, other_semop_status);
++			}
++		}
++	}
++}
++
++/* Ratbox: a process's end: its SEM_UNDO adjustments are applied (clamped, as
++ * the kernel does), and waiters that can go now are woken.  */
++static int sysvipc_process_destructor(struct SysVIpcProcess *process)
++{
++	struct SysVIpcNamespace *ipc_namespace = process->ipc_namespace;
++	size_t n = talloc_array_length(process->sem_undos);
++	if (ipc_namespace == NULL || n == 0)
++		return 0;
++	size_t num_semaphores = talloc_array_length(ipc_namespace->semaphores);
++	for (size_t i = 0; i < n; i++) {
++		struct SysVIpcSemUndo *u = &process->sem_undos[i];
++		if (u->adj == 0 || u->index >= num_semaphores)
++			continue;
++		struct SysVIpcSemaphore *semaphore = &ipc_namespace->semaphores[u->index];
++		if (!semaphore->valid || semaphore->generation != u->generation || u->sem_num >= semaphore->nsems)
++			continue;
++		int value = (int) semaphore->sems[u->sem_num] + u->adj;
++		if (value < 0) value = 0;
++		if (value > SYSVIPC_MAX_SEMVAL) value = SYSVIPC_MAX_SEMVAL;
++		semaphore->sems[u->sem_num] = value;
++		semaphore->pids[u->sem_num] = process->pgid;
++		u->adj = 0;
++		sysvipc_sem_wake_waiters(ipc_namespace, u->index, NULL);
++	}
++	return 0;
++}
++
++void sysvipc_process_init(struct SysVIpcProcess *process, struct SysVIpcNamespace *ipc_namespace)
++{
++	/* The namespace must outlive the process, for its destructor.  */
++	process->ipc_namespace = talloc_reference(process, ipc_namespace) != NULL ? ipc_namespace : NULL;
++	talloc_set_destructor(process, sysvipc_process_destructor);
++}
++
+ int sysvipc_semop(Tracee *tracee, struct SysVIpcConfig *config)
+ {
+ 	/** Lookup semaphore */
+@@ -155,23 +305,9 @@
+ 	config->wait_reason = WR_WAIT_SEMOP;
+ 	config->waiting_object_index = semaphore_index;
+ 	config->semop_sops = sops;
+-	int this_semop_status = sysvipc_sem_check(config, semaphore, NULL);
+-
+-	Tracee *other_tracee;
+-	struct SysVIpcConfig *other_config;
+-	SYSVIPC_FOREACH_TRACEE(other_tracee, other_config, config->ipc_namespace) {
+-		if (
+-				other_config != config &&
+-				other_config->wait_reason == WR_WAIT_SEMOP &&
+-				other_config->waiting_object_index == semaphore_index) {
+-			int other_semop_status = sysvipc_sem_check(other_config, semaphore, NULL);
+-			if (other_semop_status != 1) {
+-				TALLOC_FREE(other_config->semop_sops);
+-				sysvipc_wake_tracee(other_tracee, other_config, other_semop_status);
+-			}
+-		}
+-	}
++	int this_semop_status = sysvipc_sem_check(config, semaphore, NULL, NULL);
+ 
++	sysvipc_sem_wake_waiters(config->ipc_namespace, semaphore_index, config);
+ 
+ 	if (this_semop_status == 1) {
+ 		assert(config->wait_reason == WR_WAIT_SEMOP);
+@@ -190,16 +326,73 @@
+ 	config->wait_reason = WR_NOT_WAITING;
+ }
+ 
++/* Ratbox: GETNCNT ('n') / GETZCNT ('z'): the tracees waiting for this semaphore.  */
++static int sysvipc_sem_count_waiters(struct SysVIpcConfig *config, size_t semaphore_index, int semnum, char type)
++{
++	struct SysVIpcSemaphore *semaphore = &config->ipc_namespace->semaphores[semaphore_index];
++	Tracee *other_tracee;
++	struct SysVIpcConfig *other_config;
++	int count = 0;
++	SYSVIPC_FOREACH_TRACEE(other_tracee, other_config, config->ipc_namespace) {
++		if (other_config->wait_reason == WR_WAIT_SEMOP && other_config->waiting_object_index == semaphore_index) {
++			char wait_type = 0;
++			size_t wait_sem = 0;
++			if (sysvipc_sem_check(other_config, semaphore, &wait_type, &wait_sem) == 1
++			    && wait_type == type && wait_sem == (size_t) semnum)
++				count++;
++		}
++	}
++	return count;
++}
++
++static int sysvipc_semctl_info(Tracee *tracee, struct SysVIpcConfig *config, int cmd, word_t cmdarg)
++{
++	struct SysVIpcSeminfo info = {
++	// semmap
++	.semmni = SYSVIPC_MAX_SEMS,
++	.semmns = SYSVIPC_MAX_SEMS * SYSVIPC_MAX_NSEMS,
++	// semmnu
++	.semmsl = SYSVIPC_MAX_NSEMS,
++	.semopm = SYSVIPC_MAX_NSOPS,
++	// semume
++	// semusz
++	.semvmx = SYSVIPC_MAX_SEMVAL
++	// semaem
++	};
++	struct SysVIpcSemaphore *semaphores = config->ipc_namespace->semaphores;
++	size_t num_semaphores = talloc_array_length(semaphores);
++	if (cmd == SYSVIPC_SEM_INFO) {
++		info.semusz = num_semaphores;
++		info.semaem = 0;
++		for (size_t i = 0; i < num_semaphores; i++) {
++			info.semaem += semaphores[i].nsems;
++		}
++	}
++	int status = write_data(tracee, cmdarg, &info, sizeof(info));
++	if (status < 0) return status;
++	/* The highest index in use, as the kernel answers.  */
++	int highest = 0;
++	for (size_t i = 0; i < num_semaphores; i++) {
++		if (semaphores[i].valid) highest = i;
++	}
++	return highest;
++}
++
+ int sysvipc_semctl(Tracee *tracee, struct SysVIpcConfig *config) {
++	int semnum = peek_reg(tracee, CURRENT, SYSARG_2);
++	int cmd = peek_reg(tracee, CURRENT, SYSARG_3);
++	word_t cmdarg = peek_reg(tracee, CURRENT, SYSARG_4);
++
++	/* Ratbox: IPC_INFO/SEM_INFO take no id (the lookup refused them).  */
++	if ((cmd & ~SYSVIPC_IPC_64) == SYSVIPC_IPC_INFO || (cmd & ~SYSVIPC_IPC_64) == SYSVIPC_SEM_INFO) {
++		return sysvipc_semctl_info(tracee, config, cmd & ~SYSVIPC_IPC_64, cmdarg);
++	}
++
+ 	/** Lookup semaphore */
+ 	size_t semaphore_index;
+ 	struct SysVIpcSemaphore *semaphore;
+ 	LOOKUP_IPC_OBJECT(semaphore_index, semaphore, config->ipc_namespace->semaphores)
+ 
+-	int semnum = peek_reg(tracee, CURRENT, SYSARG_2);
+-	int cmd = peek_reg(tracee, CURRENT, SYSARG_3);
+-	word_t cmdarg = peek_reg(tracee, CURRENT, SYSARG_4);
+-	
+ 	switch (cmd & ~SYSVIPC_IPC_64) {
+ 	case SYSVIPC_GETVAL:
+ 	{
+@@ -208,9 +401,19 @@
+ 	}
+ 	case SYSVIPC_SETVAL:
+ 	{
+-		if (cmdarg > SYSVIPC_MAX_SEMVAL) return -ERANGE;
++		/* Ratbox: the value is the union semun's int. C callers set only
++		 * that member of the 8-byte union, so the register's upper half
++		 * is whatever was on their stack: Qt's QSystemSemaphore failed
++		 * with ERANGE ("out of resources"). The kernel takes the int.  */
++		int value = (int) cmdarg;
++		if (value < 0 || value > SYSVIPC_MAX_SEMVAL) return -ERANGE;
+ 		if (semnum < 0 || semnum >= semaphore->nsems) return -EINVAL;
+-		semaphore->sems[semnum] = cmdarg;
++		semaphore->sems[semnum] = value;
++		semaphore->pids[semnum] = config->process->pgid;
++		semaphore->ctime = time(NULL);
++		sysvipc_sem_clear_undo(config, semaphore_index, semnum);
++		/* Ratbox: waiters that can go now weren't woken.  */
++		sysvipc_sem_wake_waiters(config->ipc_namespace, semaphore_index, NULL);
+ 		return 0;
+ 	}
+ 	case SYSVIPC_GETALL:
+@@ -219,6 +422,66 @@
+ 		if (status < 0) return status;
+ 		return 0;
+ 	}
++	case SYSVIPC_SETALL:
++	{
++		uint16_t values[semaphore->nsems];
++		int status = read_data(tracee, values, cmdarg, semaphore->nsems * sizeof(uint16_t));
++		if (status < 0) return status;
++		for (int i = 0; i < semaphore->nsems; i++) {
++			if (values[i] > SYSVIPC_MAX_SEMVAL) return -ERANGE;
++		}
++		memcpy(semaphore->sems, values, semaphore->nsems * sizeof(uint16_t));
++		for (int i = 0; i < semaphore->nsems; i++) {
++			semaphore->pids[i] = config->process->pgid;
++		}
++		semaphore->ctime = time(NULL);
++		sysvipc_sem_clear_undo(config, semaphore_index, -1);
++		sysvipc_sem_wake_waiters(config->ipc_namespace, semaphore_index, NULL);
++		return 0;
++	}
++	case SYSVIPC_GETPID:
++	{
++		if (semnum < 0 || semnum >= semaphore->nsems) return -EINVAL;
++		return semaphore->pids[semnum];
++	}
++	case SYSVIPC_GETNCNT:
++	case SYSVIPC_GETZCNT:
++	{
++		if (semnum < 0 || semnum >= semaphore->nsems) return -EINVAL;
++		return sysvipc_sem_count_waiters(config, semaphore_index, semnum,
++				(cmd & ~SYSVIPC_IPC_64) == SYSVIPC_GETNCNT ? 'n' : 'z');
++	}
++	case IPC_STAT:
++	{
++		if (is_32on64_mode(tracee)) return -EINVAL;
++		struct SysVIpcSemidDs ds;
++		memset(&ds, 0, sizeof(ds));
++		ds.sem_perm.key = semaphore->key;
++		ds.sem_perm.uid = semaphore->uid;
++		ds.sem_perm.gid = semaphore->gid;
++		ds.sem_perm.cuid = semaphore->cuid;
++		ds.sem_perm.cgid = semaphore->cgid;
++		ds.sem_perm.mode = semaphore->mode;
++		ds.sem_perm.seq = semaphore->generation;
++		ds.sem_otime = semaphore->otime;
++		ds.sem_ctime = semaphore->ctime;
++		ds.sem_nsems = semaphore->nsems;
++		int status = write_data(tracee, cmdarg, &ds, sizeof(ds));
++		if (status < 0) return status;
++		return 0;
++	}
++	case IPC_SET:
++	{
++		if (is_32on64_mode(tracee)) return -EINVAL;
++		struct SysVIpcSemidDs ds;
++		int status = read_data(tracee, &ds, cmdarg, sizeof(ds));
++		if (status < 0) return status;
++		semaphore->uid = ds.sem_perm.uid;
++		semaphore->gid = ds.sem_perm.gid;
++		semaphore->mode = ds.sem_perm.mode & 0777;
++		semaphore->ctime = time(NULL);
++		return 0;
++	}
+ 	case IPC_RMID:
+ 	{
+ 		Tracee *waiting_tracee;
+@@ -235,42 +498,7 @@
+ 		semaphore->valid = false;
+ 		semaphore->generation++;
+ 		TALLOC_FREE(semaphore->sems);
+-		return 0;
+-	}
+-#if 0
+-	case IPC_STAT:
+-	{
+-		int status = write_data(tracee, buf, &queue->stats, sizeof(struct msqid_ds));
+-		if (status < 0) return status;
+-		return 0;
+-	}
+-#endif
+-	case SYSVIPC_IPC_INFO:
+-	case SYSVIPC_SEM_INFO:
+-	{
+-		struct SysVIpcSeminfo info = {
+-		// semmap
+-		.semmni = SYSVIPC_MAX_SEMS,
+-		.semmns = SYSVIPC_MAX_SEMS * SYSVIPC_MAX_NSEMS,
+-		// semmnu
+-		.semmsl = SYSVIPC_MAX_NSEMS,
+-		.semopm = SYSVIPC_MAX_NSOPS,
+-		// semume
+-		// semusz
+-		.semvmx = SYSVIPC_MAX_SEMVAL
+-		// semaem
+-		};
+-		if (cmd == SYSVIPC_SEM_INFO) {
+-			struct SysVIpcSemaphore *semaphores = config->ipc_namespace->semaphores;
+-			size_t num_semaphores = talloc_array_length(semaphores);
+-			info.semusz = num_semaphores;
+-			info.semaem = 0;
+-			for (size_t i = 0; i < num_semaphores; i++) {
+-				info.semaem += semaphores[i].nsems;
+-			}
+-		}
+-		int status = write_data(tracee, cmdarg, &info, sizeof(info));
+-		if (status < 0) return status;
++		semaphore->pids = NULL;	/* freed with sems */
+ 		return 0;
+ 	}
+ 	default:
+diff -ru a/src/extension/sysvipc/sysvipc_shm.c b/src/extension/sysvipc/sysvipc_shm.c
+--- a/src/extension/sysvipc/sysvipc_shm.c	2026-11-01 04:14:48.000000000 -0800
++++ b/src/extension/sysvipc/sysvipc_shm.c	2026-11-28 10:06:19.471034444 -0800
+@@ -20,6 +20,9 @@
+ #include <string.h> /* memset */
+ #include <time.h> /* time */
+ #include <fcntl.h> /* open, fcntl */
++#include <poll.h> /* poll */
++#include <signal.h> /* kill, SIGKILL */
++#include <stdio.h> /* fprintf */
+ 
+ #ifdef __ANDROID__
+ #include <linux/ashmem.h> /* ASHMEM_* */
+@@ -104,6 +107,8 @@
+ 	SHMHELPER_LIBANDROID_SHMDT,
+ 	SHMHELPER_LIBANDROID_SHMCTL_RMID,
+ 	SHMHELPER_LIBANDROID_SHMCTL_STAT,
++	/* Ratbox: IPC_RMID of a segment still attached: free the key only.  */
++	SHMHELPER_LIBANDROID_UNKEY,
+ };
+ struct SysVIpcShmHelperRequest {
+ 	enum SysVIpcShmHelperRequestOp op;
+@@ -122,15 +127,62 @@
+ #define SYSVIPC_SHMHELPER_SOCKET_LEN 108
+ 
+ static struct sockaddr_un sysvipc_shm_helper_addr;
++
++/* Ratbox: how long proot waits for an answer of its helper. proot is the
++ * tracer of every guest process: a helper that doesn't answer used to stop the
++ * whole guest for ever (PostgreSQL's initdb, libandroid-shmem's deadlock).  */
++#define SYSVIPC_SHMHELPER_TIMEOUT_MS 10000
++
++static bool sysvipc_shm_helper_launched;
++static int sysvipc_shm_proot2helper = -1;
++static int sysvipc_shm_helper2proot = -1;
++static pid_t sysvipc_shm_helper_pid;
++
++/* Ratbox: forget a helper that failed (it's killed: an answer that came late
++ * would be taken for the next one's); the next request starts a new one. Its
++ * segments go with it.  */
++static void sysvipc_shm_helper_failed(const char *why)
++{
++	fprintf(stderr, "proot: the --sysvipc shm helper %s; starting a new one\n", why);
++	if (sysvipc_shm_helper_pid > 0)
++		kill(sysvipc_shm_helper_pid, SIGKILL);
++	close(sysvipc_shm_proot2helper);
++	close(sysvipc_shm_helper2proot);
++	sysvipc_shm_proot2helper = sysvipc_shm_helper2proot = -1;
++	sysvipc_shm_helper_pid = 0;
++	sysvipc_shm_helper_launched = false;
++}
++
++/* Read exactly size bytes from the helper within the timeout.  */
++static bool sysvipc_shm_helper_read(void *buffer, size_t size)
++{
++	while (size) {
++		struct pollfd pfd = { .fd = sysvipc_shm_helper2proot, .events = POLLIN };
++		int ready = TEMP_FAILURE_RETRY(poll(&pfd, 1, SYSVIPC_SHMHELPER_TIMEOUT_MS));
++		if (ready <= 0) {
++			sysvipc_shm_helper_failed(ready == 0 ? "didn't answer in 10 s" : "can't be polled");
++			return false;
++		}
++		ssize_t n_read = TEMP_FAILURE_RETRY(read(sysvipc_shm_helper2proot, buffer, size));
++		if (n_read <= 0) {
++			sysvipc_shm_helper_failed("exited");
++			return false;
++		}
++		buffer = (char *) buffer + n_read;
++		size -= n_read;
++	}
++	return true;
++}
++
+ static void sysvipc_shm_send_helper_request(struct SysVIpcShmHelperRequest *request, void *response, size_t response_size)
+ {
+-	static bool launched_helper;
+-	static int proot2helper;
+-	static int helper2proot;
+-
+-	if (!launched_helper) {
++	bool retried = false;
++again:
++	if (!sysvipc_shm_helper_launched) {
+ 		int pipe_proot2helper[2];
+ 		int pipe_helper2proot[2];
++		/* Ratbox: a helper that died must not kill proot with SIGPIPE.  */
++		signal(SIGPIPE, SIG_IGN);
+ 		if (pipe2(pipe_proot2helper, O_CLOEXEC) < 0) {
+ 			return;
+ 		}
+@@ -172,27 +224,31 @@
+ 		} else {
+ 			close(pipe_proot2helper[0]);
+ 			close(pipe_helper2proot[1]);
+-			int nread = read(pipe_helper2proot[0], sysvipc_shm_helper_addr.sun_path, SYSVIPC_SHMHELPER_SOCKET_LEN);
+-			if (nread != SYSVIPC_SHMHELPER_SOCKET_LEN) {
+-				close(pipe_proot2helper[1]);
+-				close(pipe_helper2proot[0]);
++			sysvipc_shm_proot2helper = pipe_proot2helper[1];
++			sysvipc_shm_helper2proot = pipe_helper2proot[0];
++			sysvipc_shm_helper_pid = 0;
++			sysvipc_shm_helper_launched = true;
++			/* Ratbox: the socket's path, then the helper's pid (for
++			 * sysvipc_shm_helper_failed), within the timeout.  */
++			pid_t helper_pid = 0;
++			if (!sysvipc_shm_helper_read(sysvipc_shm_helper_addr.sun_path, SYSVIPC_SHMHELPER_SOCKET_LEN)
++			    || !sysvipc_shm_helper_read(&helper_pid, sizeof(helper_pid))) {
+ 				return;
+ 			}
++			sysvipc_shm_helper_pid = helper_pid;
+ 			sysvipc_shm_helper_addr.sun_family = AF_UNIX;
+-			launched_helper = true;
+-			proot2helper = pipe_proot2helper[1];
+-			helper2proot = pipe_helper2proot[0];
+ 		}
+ 	}
+ 
+-	write(proot2helper, request, sizeof(*request));
+-	while (response_size) {
+-		int n_read = TEMP_FAILURE_RETRY(read(helper2proot, response, response_size));
+-		if (n_read <= 0) {
+-			break;
+-		}
+-		response += n_read;
+-		response_size -= n_read;
++	if (write(sysvipc_shm_proot2helper, request, sizeof(*request)) != (ssize_t) sizeof(*request)) {
++		sysvipc_shm_helper_failed("exited");
++	} else if (response_size == 0 || sysvipc_shm_helper_read(response, response_size)) {
++		return;
++	}
++	/* Ratbox: the helper failed on this request: once more, to a new one.  */
++	if (!retried) {
++		retried = true;
++		goto again;
+ 	}
+ }
+ 
+@@ -255,6 +311,14 @@
+ 		memset(&shm->stats.shm_segsz, 0, sizeof(shm->stats.shm_segsz));
+ 		shm->stats.shm_perm.mode = shmflg & 0777;
+ 		shm->stats.shm_segsz = shm_size;
++		/* Ratbox: the owner and creator (fake ids under -0) for IPC_STAT.  */
++		{
++			uint32_t uid, gid;
++			sysvipc_creds(tracee, &uid, &gid);
++			shm->stats.shm_perm.uid = shm->stats.shm_perm.cuid = uid;
++			shm->stats.shm_perm.gid = shm->stats.shm_perm.cgid = gid;
++			shm->stats.shm_ctime = time(NULL);
++		}
+ 		shm->stats.shm_cpid = config->process->pgid;
+ 		shm->key = shm_key;
+ 		shm->valid = true;
+@@ -624,6 +688,18 @@
+ 			sysvipc_do_rmid(shm);
+ 		} else {
+ 			shm->rmid_pending = true;
++			/* Ratbox: as the kernel does, the key no longer names
++			 * the segment once it's marked for removal: shmget()
++			 * of the key finds nothing, or makes a new one.  */
++			if (config->ipc_namespace->shm_use_libandroid) {
++				struct SysVIpcShmHelperRequest request = {
++					.op = SHMHELPER_LIBANDROID_UNKEY,
++					.key = object_id
++				};
++				sysvipc_shm_send_helper_request(&request, NULL, 0);
++			} else {
++				shm->key = IPC_PRIVATE;
++			}
+ 		}
+ 
+ 		return 0;
+@@ -656,6 +732,11 @@
+ 
+ 		if (config->ipc_namespace->shm_use_libandroid) {
+ 			stats->shm_perm.mode = 0666;
++			/* Ratbox: libandroid-shmem keeps no owner: the caller's ids.  */
++			uint32_t uid, gid;
++			sysvipc_creds(tracee, &uid, &gid);
++			stats->shm_perm.uid = stats->shm_perm.cuid = uid;
++			stats->shm_perm.gid = stats->shm_perm.cgid = gid;
+ 		}
+ 
+ 		/* Copy stats to user  */
+@@ -856,6 +937,12 @@
+ 	}
+ 
+ 	write(1, addr.sun_path, SYSVIPC_SHMHELPER_SOCKET_LEN);
++	{
++		/* Ratbox: and the helper's pid, so that proot can kill a helper
++		 * that stopped answering.  */
++		pid_t self = getpid();
++		write(1, &self, sizeof(self));
++	}
+ 	for (;;) {
+ 		struct SysVIpcShmHelperRequest request;
+ 		int status = TEMP_FAILURE_RETRY(read(0, &request, sizeof(request)));
+@@ -937,6 +1024,11 @@
+ 			shmctl(request.key, IPC_RMID, 0);
+ 			break;
+ 		}
++		case SHMHELPER_LIBANDROID_UNKEY:
++		{
++			libandroid_shm_unkey(request.key);
++			break;
++		}
+ 		case SHMHELPER_LIBANDROID_SHMCTL_STAT:
+ 		{
+ 			struct shmid_ds stats = {};

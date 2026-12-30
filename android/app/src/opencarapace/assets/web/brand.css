@@ -1,0 +1,47 @@
+/* OpenCarapace: purple over Carapace's coral, with cooler, purple-tinted neutrals.
+   Same roles as theme.css; WCAG AA checked: white on --accent 6.3:1, --accent-ink on --bg 7.4:1,
+   --muted on --surface-2 5.6:1; dark: --accent-text on --accent 7.4:1, --accent-ink on --bg 8.7:1.
+   Keywords take the purple, so numbers take the old coral. Replaces main's empty brand.css. */
+
+:root {
+  --bg: #f8f7fb;
+  --surface: #ffffff;
+  --surface-2: #f1eff6;
+  --border: #e1dde9;
+  --text: #1b1a20;
+  --muted: #625d6e;
+  --accent: #7a3fc2;          /* purple; white text on it: 6.3:1 */
+  --accent-hover: #6a32ad;
+  --accent-text: #ffffff;
+  --accent-soft: #f1e9fb;
+  --accent-ink: #6b2fb0;      /* purple text on light surfaces */
+  --user-bg: #eeeaf4;
+  --code-bg: #f3f1f6;
+  --shadow: 0 1px 2px rgba(25, 15, 40, .06), 0 4px 16px rgba(25, 15, 40, .06);
+  --hl-kw: #6a2aa8; --hl-num: #a2361f; --hl-com: #756f80; --hl-meta: #625d6e;
+  /* admin.css's charts: the accent's series */
+  --series-2: #8a5cf0;
+  --grid: #e9e6ef;
+  --axis: #c9c3d3;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141319;
+    --surface: #1c1a22;
+    --surface-2: #25222d;
+    --border: #36323f;
+    --text: #e8e6ee;
+    --muted: #a29db0;
+    --accent: #b993ff;
+    --accent-hover: #cbadff;
+    --accent-text: #1d1030;
+    --accent-soft: #2c2240;
+    --accent-ink: #c3a2ff;
+    --user-bg: #282530;
+    --code-bg: #18171d;
+    --hl-kw: #c3a2ff; --hl-num: #ff9d85; --hl-com: #8a8596; --hl-meta: #a29db0;
+    --series-2: #a98bfa;
+    --grid: #2b2833;
+    --axis: #47424f;
+  }
+}

@@ -1,0 +1,34 @@
+# Android / Gradle / Kotlin
+.gradle/
+build/
+local.properties
+.cxx/
+.kotlin/
+*.apk
+*.aab
+*.jks
+*.keystore
+# IDEs
+.idea/
+*.iml
+.vscode/
+*.swp
+*~
+# Native: native/build.sh scratch tree and outputs (jniLibs consumed by android/)
+native/build/
+native/out/
+*.o
+*.a
+*.so
+*.so.*
+# Python
+__pycache__/
+*.pyc
+# rootfs/build.sh output (images are published as release assets, not committed)
+rootfs/out/
+rootfs/bootstrap/out/
+# Claude Code worktrees and local state
+.claude/
+# Outputs of the concurrency experiment's scripts (since removed)
+tools/concurrency/out/
+

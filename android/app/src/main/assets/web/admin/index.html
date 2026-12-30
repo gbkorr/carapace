@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Carapace admin</title>
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../theme.css">
+<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="flavor.css">
+<link rel="stylesheet" href="../brand.css">
+<script type="module" src="js/admin.js"></script>
+</head>
+<body>
+<svg width="0" height="0" class="defs" aria-hidden="true" focusable="false">
+  <symbol id="i-crab" viewBox="0 0 24 24"><path fill="currentColor" shape-rendering="crispEdges" d="M1 12H3V13H2V14H3V15H4V13H5V15H7V13H8V15H9V14H10V13H9V12H11V15H10V16H11V17H10V18H9V19H8V18H4V19H3V18H2V17H1V16H2V15H1ZM1 18H2V19H1ZM7 4H9V5H8V6H9V7H10V5H11V7H13V5H14V7H15V6H16V5H15V4H17V7H16V8H17V9H16V10H15V11H14V10H10V11H9V10H8V9H7V8H8V7H7ZM7 10H8V11H7ZM10 18H11V19H10ZM13 12H15V13H14V14H15V15H16V13H17V15H19V13H20V15H21V14H22V13H21V12H23V15H22V16H23V17H22V18H21V19H20V18H16V19H15V18H14V17H13V16H14V15H13ZM13 18H14V19H13ZM16 10H17V11H16ZM22 18H23V19H22Z"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor" opacity=".15"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-todo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor" opacity=".15"/><path d="M12 7v6M12 16.5v.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-unknown" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor" opacity=".15"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.6v.4M12 17v.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 13v6h14v-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<header class="top">
+  <span class="brand"><svg class="logo" aria-hidden="true"><use href="#i-crab"/></svg><span>Carapace</span><span id="versions" class="versions"></span></span>
+  <span id="server-pill" class="pill" data-state="unknown" role="status" aria-live="polite">…</span>
+</header>
+
+<main id="main" class="layout">
+  <p id="page-error" class="banner banner-err" hidden></p>
+
+  <!-- First run: Linux system, Claude Code, sign-in (hidden once all three are done) -->
+  <section id="sec-firstrun" data-needs-server class="card wide firstrun" aria-labelledby="h-firstrun" hidden>
+    <h2 id="h-firstrun">Get started</h2>
+    <p class="lead">Three steps, once: the Linux system sessions run in, Claude Code, and your Claude account.</p>
+    <ol id="setup-steps" class="setup-steps"></ol>
+  </section>
+
+  <!-- Server -->
+  <section id="sec-server" class="card" aria-labelledby="h-server">
+    <h2 id="h-server">Server</h2>
+    <dl class="facts" id="server-facts">
+      <div class="span-all"><dt>Address</dt><dd><span id="lan-url" class="mono">–</span></dd></div>
+      <div><dt>Browsers connected</dt><dd id="count-conns">–</dd></div>
+      <div><dt>Turns now</dt><dd id="count-turns">–</dd></div>
+      <div class="row-start"><dt>5h limit</dt><dd id="usage-five" class="usage-fact">–</dd></div>
+      <div><dt>Weekly limit</dt><dd id="usage-week" class="usage-fact">–</dd></div>
+      <div class="span-all"><dt>Running for</dt><dd id="uptime">–</dd></div>
+    </dl>
+    <div class="actions">
+      <button id="start-server" class="btn btn-primary" type="button" hidden>Start server</button>
+      <button id="stop-server" class="btn btn-stop" type="button" hidden>Stop server</button>
+    </div>
+    <p id="server-note" class="note">Stopping ends every session's Claude Code (their files stay).</p>
+  </section>
+
+  <!-- Setup checklist -->
+  <section id="sec-setup" class="card" aria-labelledby="h-setup">
+    <h2 id="h-setup">Setup</h2>
+    <ul id="checklist" class="checklist"></ul>
+    <details id="rootfs-reinstall" class="danger-zone needs-server">
+      <summary>Reinstall the Linux system…</summary>
+      <p class="note">Deletes it and builds it anew from Debian (about 20 minutes, 1 GB to download, 6 GB free); Claude Code isn’t offered meanwhile. It happens by itself if the system breaks. Sessions keep their files; anything installed outside them is gone.</p>
+      <div class="actions"><button id="rootfs-reinstall-btn" class="btn btn-stop" type="button">Reinstall</button></div>
+    </details>
+  </section>
+
+  <!-- Pairing -->
+  <section id="sec-pair" data-needs-server class="card" aria-labelledby="h-pair">
+    <h2 id="h-pair">Pair a device</h2>
+    <p class="lead">Scan this on a phone, tablet or computer on the same Wi-Fi, or open the link there.</p>
+    <div class="pair">
+      <div id="qr" class="qr" role="img" aria-label="QR code of the pairing link"></div>
+      <div class="pair-side">
+        <code id="pair-url" class="pair-url">–</code>
+        <div class="actions">
+          <button id="copy-pair" class="btn" type="button"><svg><use href="#i-copy"/></svg>Copy link</button>
+          <button id="share-pair" class="btn" type="button"><svg><use href="#i-share"/></svg>Share</button>
+        </div>
+        <p id="pair-msg" class="note" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+    <div class="tls">
+      <p id="tls-text" class="note"></p>
+      <code id="tls-fp" class="fingerprint" aria-label="Certificate SHA-256 fingerprint" hidden></code>
+      <label class="switch"><input id="plain-http" type="checkbox" role="switch"> <span>Plain HTTP (not encrypted)</span></label>
+    </div>
+    <details class="danger-zone">
+      <summary>Unpair all devices</summary>
+      <p class="note">Makes a new pairing link. Every browser paired so far stops working and shows the pairing screen until it's paired again. Its conversations stay in that browser.</p>
+      <button id="unpair" class="btn btn-stop" type="button">Unpair all devices</button>
+    </details>
+  </section>
+
+  <!-- Account -->
+  <section id="sec-account" data-needs-server class="card" aria-labelledby="h-account">
+    <h2 id="h-account">Claude account</h2>
+    <p id="account-state" class="account-state">–</p>
+    <p id="account-detail" class="note account-detail" hidden></p>
+    <div id="login-idle" class="actions">
+      <button id="sign-in" class="btn btn-primary" type="button">Sign in</button>
+      <button id="sign-out" class="btn btn-stop" type="button" hidden>Sign out</button>
+    </div>
+    <div id="login-flow" class="login" hidden>
+      <ol class="steps">
+        <li id="step-link"><span class="step-title">Open the sign-in page</span>
+          <p id="login-wait" class="note">Starting Claude Code's sign-in…</p>
+          <div id="login-link" hidden>
+            <p class="note">Sign in with your Claude account in the browser, then copy the code it shows.</p>
+            <div class="actions">
+              <button id="open-login" class="btn btn-primary" type="button"><svg><use href="#i-open"/></svg>Open in browser</button>
+              <button id="copy-login" class="btn" type="button"><svg><use href="#i-copy"/></svg>Copy link</button>
+            </div>
+            <code id="login-url" class="login-url"></code>
+          </div>
+        </li>
+        <li id="step-code"><span class="step-title">Paste the code</span>
+          <form id="code-form" class="code-form" autocomplete="off">
+            <label for="code" class="visually-hidden">Code from the sign-in page</label>
+            <input id="code" name="code" class="input mono" type="text" placeholder="Code from the sign-in page" autocomplete="off" autocapitalize="off" spellcheck="false" disabled>
+            <button id="submit-code" class="btn btn-primary" type="submit" disabled>Sign in</button>
+          </form>
+        </li>
+      </ol>
+      <p id="login-status" class="login-status" role="status" aria-live="polite"></p>
+      <div class="actions">
+        <button id="cancel-login" class="btn" type="button">Cancel</button>
+      </div>
+    </div>
+    <p id="account-note" class="note"></p>
+  </section>
+
+  <!-- Global CLAUDE.md -->
+  <section id="sec-claudemd" data-needs-server class="card" aria-labelledby="h-claudemd">
+    <h2 id="h-claudemd">Instructions for every session</h2>
+    <p class="lead">Your global <code>CLAUDE.md</code>: Claude Code reads it in every session (read-only there).</p>
+    <label for="claudemd" class="visually-hidden">Global CLAUDE.md</label>
+    <textarea id="claudemd" class="editor mono" spellcheck="false" rows="12" placeholder="e.g. Answer briefly. Use Python 3 for scripts."></textarea>
+    <div class="actions">
+      <button id="save-claudemd" class="btn btn-primary" type="button" disabled>Save</button>
+      <button id="revert-claudemd" class="btn" type="button" disabled>Revert</button>
+      <span id="claudemd-msg" class="note" role="status" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <!-- Models (a list, saved as soon as something changes) -->
+  <section id="sec-models" data-needs-server class="card" aria-labelledby="h-models">
+    <h2 id="h-models">Models</h2>
+    <p class="lead">Which models sessions may use, and how much effort. Changes are saved at once: new sessions use them, idle ones from their next turn.</p>
+    <div class="models-top">
+      <label class="field-inline" for="default-model">Default model <select id="default-model" class="input select"></select></label>
+      <label class="switch"><input id="allow-older" type="checkbox" role="switch"> <span>Allow older models</span></label>
+      <span id="models-msg" class="models-msg" role="status" aria-live="polite"></span>
+    </div>
+    <p id="models-warn" class="models-warn" role="alert" hidden></p>
+    <div id="models-list" class="models-list"></div>
+    <p id="models-unavailable" class="note" hidden></p>
+    <p id="models-source" class="note"></p>
+  </section>
+
+  <!-- Settings -->
+  <section id="sec-settings" data-needs-server="change" class="card" aria-labelledby="h-settings">
+    <h2 id="h-settings">Settings</h2>
+    <form id="settings-form" class="settings" novalidate></form>
+    <div class="actions">
+      <button id="save-settings" class="btn btn-primary" type="submit" form="settings-form" disabled>Save settings</button>
+      <span id="settings-msg" class="note" role="status" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <!-- Stats (also while the server is stopped: the app reads the files itself) -->
+  <section id="sec-stats" class="card wide" aria-labelledby="h-stats">
+    <div class="stats-head">
+      <h2 id="h-stats">Statistics</h2>
+      <div id="range" class="seg" role="radiogroup" aria-label="Period"></div>
+    </div>
+    <div id="tiles" class="tiles"></div>
+    <div id="stats-body">
+      <h3>Connections</h3>
+      <p class="note">Each row is a browser (by address); each bar is the time it had a conversation open. A ring: still connected.</p>
+      <div id="chart-conns" class="chart"></div>
+      <details class="table-view"><summary>Connections as a table</summary><div id="table-conns"></div></details>
+
+      <div class="two">
+        <div>
+          <h3 id="h-cost">Cost</h3>
+          <div id="chart-cost" class="chart"></div>
+        </div>
+        <div>
+          <h3 id="h-turns">Turns</h3>
+          <div id="chart-turns" class="chart"></div>
+        </div>
+      </div>
+      <details class="table-view"><summary>Cost, turns and tokens as a table</summary><div id="table-buckets"></div></details>
+
+      <div class="two">
+        <div>
+          <h3>Plan usage</h3>
+          <div id="chart-usage" class="chart"></div>
+          <details class="table-view"><summary>Usage readings as a table</summary><div id="table-usage"></div></details>
+        </div>
+        <div>
+          <h3>Usage by model</h3>
+          <p class="note chart-note">Cost-equivalent per model, as Claude Code reports it.</p>
+          <div id="chart-models" class="chart"></div>
+        </div>
+      </div>
+
+      <h3>Sessions</h3>
+      <div id="table-sessions" class="table-wrap"></div>
+      <p id="stats-files" class="note"></p>
+    </div>
+  </section>
+</main>
+<footer class="foot"><a href="notices.html">Open-source licenses</a></footer>
+</body>
+</html>

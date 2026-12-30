@@ -1,0 +1,2 @@
+{ "name": "carapace-napi-hello", "version": "0.1.0", "main": "build/Release/hello.node",
+  "scripts": { "install": "node-gyp rebuild" }, "gypfile": true }

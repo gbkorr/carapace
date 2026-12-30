@@ -1,0 +1,7 @@
+# OpenCarapace: a default identity so `git commit` works in sessions (a repo's or the user's own
+# config wins).
+[user]
+	name = OpenCode
+	email = opencode@opencarapace.local
+[init]
+	defaultBranch = main

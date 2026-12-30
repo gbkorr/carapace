@@ -1,0 +1,9 @@
+#!/bin/sh
+# Carapace: `chromium` in sessions is Chromium's headless shell (Debian's chromium-headless-shell):
+# half the memory of the full browser, no display needed. Sessions have no user namespaces, so
+# Chromium's sandbox can't start (--no-sandbox), and no GPU. chromium-headless, chromium-browser
+# and google-chrome are links to this; an extras image also has the full browser as
+# /usr/bin/chromium (rootfs/README.md → Chromium). Its D-Bus/udev/GPU noise is filtered out of
+# stderr (/usr/local/lib/carapace/chromium-quiet).
+. /usr/local/lib/carapace/chromium-quiet
+exec /usr/lib/chromium/chromium-headless-shell --no-sandbox --disable-gpu "$@"

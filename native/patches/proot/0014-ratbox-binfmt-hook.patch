@@ -1,0 +1,58 @@
+Ratbox: a hook for binfmt_misc, emulated (--ratbox-binfmt, native/ext/binfmt.c).
+
+extract_shebang() already reads the first two bytes of every program
+proot executes. When they are neither "#!" nor ELF's "\x7fE" (the
+kernel would try binfmt_misc next, and under proot the execve failed
+with ENOEXEC), it asks ratbox_binfmt_interpreter() (weak) for an
+interpreter the guest registered, and treats one like a #! line without
+argument: argv[0] becomes the interpreter, the file's path follows. The
+ELF and #! paths do nothing more than before. Ratbox-only.
+
+--- a/src/execve/shebang.c	2026-11-01 04:14:48.000000000 -0800
++++ b/src/execve/shebang.c	2026-11-28 11:00:47.444825603 -0800
+@@ -37,6 +37,13 @@
+ #include "tracee/tracee.h"
+ #include "attribute.h"
+ 
++#include <string.h>        /* strcpy(3), */
++
++/* Ratbox: native/ext/binfmt.c (--ratbox-binfmt); weak, so that proot
++ * builds without it.  */
++extern bool ratbox_binfmt_interpreter(Tracee *tracee, const char *user_path,
++		const unsigned char *head, size_t size, char interpreter[PATH_MAX]) __attribute__((weak));
++
+ /**
+  * Extract into @user_path and @argument the shebang from @host_path.
+  * This function returns -errno if an error occured, 1 if a shebang
+@@ -48,7 +55,7 @@
+  *     passed as a *single* argument to the interpreter, and this
+  *     string can include white space.
+  */
+-static int extract_shebang(const Tracee *tracee UNUSED, const char *host_path,
++static int extract_shebang(const Tracee *tracee, const char *host_path,
+ 		char user_path[PATH_MAX], char argument[BINPRM_BUF_SIZE])
+ {
+ 	char tmp2[2];
+@@ -82,6 +89,22 @@
+ 
+ 	/* Check if it really is a script text. */
+ 	if (tmp2[0] != '#' || tmp2[1] != '!') {
++		/* Ratbox: neither a script nor ELF, where the kernel
++		 * would try binfmt_misc: a handler the guest registered
++		 * (--ratbox-binfmt, native/ext/binfmt.c) is run like
++		 * the interpreter of a #! line without argument.  */
++		if (ratbox_binfmt_interpreter != NULL && !(tmp2[0] == 0x7f && tmp2[1] == 'E')) {
++			unsigned char head[BINPRM_BUF_SIZE];
++			ssize_t size = pread(fd, head, sizeof(head), 0);
++			char interpreter[PATH_MAX];
++
++			if (size > 0 && ratbox_binfmt_interpreter((Tracee *) tracee, user_path,
++								head, (size_t) size, interpreter)) {
++				strcpy(user_path, interpreter);
++				status = 1;
++				goto end;
++			}
++		}
+ 		status = 0;
+ 		goto end;
+ 	}
