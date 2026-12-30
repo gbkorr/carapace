@@ -1,3 +1,10 @@
+# Preface
+Code and docs by Claude 5.5. See my handwritten [writeup](https://gbkorr.github.io/r-bites/carapace/carapace.html) for more details about the project.
+
+I'm not sure why Claude stripped itself from the commits... weird.
+
+- gbkorr, 30 Dec '26
+
 # Carapace and OpenCarapace
 
 **Carapace** is an Android app that runs [Claude Code](https://code.claude.com/) on your phone and lets you use it from any browser on your home network. The phone builds its own Debian Linux system, runs each conversation in an isolated session inside it, and serves a web page where you chat with Claude, upload files, and browse, preview and download what it makes in the session's folder.
